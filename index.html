@@ -1171,7 +1171,228 @@ function sailBoat(c, x, y, sail) { // 물 위를 천천히 지나는 배
 }
 const sailing = (sail, speed) => (c, s, tick) => sailBoat(c, Math.floor((tick * speed + s.w * .3) % (s.w + 40)) - 20, s.b + 1, sail);
 
+// --- 배경에 나오는 작은 사람과 소품 ---
+const SKINS = ["#f3c9a5", "#dca679", "#b67a50", "#85553a"], dimmed = new Map();
+function painter(c) { // 움직이는 소품은 배경 뒤에 덧그리므로, 저녁과 밤에는 색을 여기서 어둡게 합니다.
+  const power = { night: .46, dusk: .3 }[pixels.sky] || 0;
+  return { rect(x, y, wide, high, color) {
+    const key = color + power;
+    if (power && !dimmed.has(key)) dimmed.set(key, mixColor(color, "#141c3c", power));
+    c.fillStyle = power ? dimmed.get(key) : color;
+    c.fillRect(Math.round(x), Math.round(y), wide, high);
+  } };
+}
+function person(p, x, base, shirt, shorts, skin, hair, kick = 0) { // kick은 발을 뻗는 방향
+  p.rect(x - 1, base - 10, 3, 1, hair); p.rect(x - 1, base - 9, 3, 2, skin); p.rect(x - 1, base - 9, 1, 1, hair);
+  p.rect(x - 1, base - 7, 3, 3, shirt); p.rect(x - 2, base - 7, 1, 2, shirt); p.rect(x + 2, base - 7, 1, 2, shirt); p.rect(x - 2, base - 5, 1, 1, skin); p.rect(x + 2, base - 5, 1, 1, skin);
+  p.rect(x - 1, base - 4, 3, 2, shorts);
+  p.rect(kick > 0 ? x - 1 : x + 1, base - 2, 1, 3, skin);
+  if (kick) { p.rect(x + kick * 2, base - 2, 1, 1, skin); p.rect(x + kick * 3, base - 1, 1, 1, "#2a2a30"); } else p.rect(x - 1, base - 2, 1, 3, skin);
+}
+function football(p, x0, x1, base, tick, one, two, skins) { // 두 사람이 공을 주고받습니다.
+  const t = tick * .03 % 2, go = t < 1 ? t : 2 - t;
+  person(p, x0, base, one[0], one[1], skins[0], "#3b2a22", go < .12 ? 1 : 0); person(p, x1, base, two[0], two[1], skins[1], "#2b2020", go > .88 ? -1 : 0);
+  const x = x0 + 4 + go * (x1 - x0 - 8), y = base - 1 - Math.sin(go * Math.PI) * 6;
+  p.rect(x - 1, y - 1, 3, 2, "#ffffff"); p.rect(x, y - 2, 1, 4, "#ffffff"); p.rect(x, y - 1, 1, 1, "#33353f");
+}
+
 const VIEWS = {
+  124: { names: ["CN 타워", "로키산맥", "나이아가라 폭포"], sides: [["국회의사당"], ["샤토 프롱트나크"]], flower: ["단풍잎", "#e8503a", "#b32f25", "star"], city: true, cars: false, draw(s) {
+    const stone = ["#eadcc0", "#c9b692", "#93825f"], copper = ["#9fd3b8", "#6aa88d", "#447a68"], maple = [["#ff8a55", "#e2502f", "#a93122"], ["#ffc05a", "#ee8f2f", "#b9621f"]], f = s.b + 1;
+    s.peaks([[s.mid - 62, 50], [s.mid + 66, 54], [s.mid - 128, 56], [s.mid + 134, 48], [s.mid - 20, 66], [s.mid + 22, 58]], "#9db1c4", "#7187a0", 20);
+    s.canopy(x => s.b - 9 - Math.sin(x * .07) * 2, ["#7fa36a", "#557d55", "#375a45"]); s.field(() => s.b - 3, ["#b3c57c", "#90a865", "#708a53"]);
+    for (let x = 4; x < s.w; x += 13) s.pine(x + noise(x, 4) * 6, s.b - 2, 11 + noise(x, 5) * 7, true);
+    s.mark();
+    // CN 타워
+    s.cast(s.L, f, 7); tower(s, s.L, f, 74, i => i < 44 ? 1.5 + 5 * (1 - i / 44) ** 2.4 : i < 54 ? 1.5 : i < 64 ? 1 : 0, ["#f2f0ea", "#cfccc4", "#98969a"], (x, i, h) => h > 2 && x === 0 && i < 30 ? "#98969a" : null);
+    form(s, s.L, f - 46, [-8, -6, 8, 4], (x, y) => oval(0, -1, 7.6, 3.4)(x, y), ["#ffffff", "#d3dae0", "#8f9aa6"]); s.rect(s.L - 7, f - 48, 15, 1, "#4f6679"); s.rect(s.L - 2, f - 57, 5, 2, "#e9e6df"); for (let x = -6; x < 7; x += 2) s.light(s.L + x, f - 48, 1, 1, "#ff8f8f"); s.light(s.L, f - 74, 1, 1, "#ff6a55");
+    // 나이아가라 폭포
+    const r = s.R; for (let x = -16; x <= 16; x++) { const top = f - 24 - Math.round(3 * Math.abs(x / 16) ** 2), edge = Math.abs(x) > 12; for (let y = top; y <= f + 2; y++) s.rect(r + x, y, 1, 1, edge ? y < top + 2 ? "#86a865" : noise(x, y >> 1) < .5 ? "#8b7d70" : "#6d6159" : y < top + 2 ? "#7fd0dd" : noise(x, 5) < .3 ? "#a8dcea" : noise(x, (y >> 2) + 3) < .55 ? "#ffffff" : "#cfeaf4"); }
+    for (let i = 0; i < 9; i++) s.clump(r - 13 + i * 3.2, f + 1 - noise(i, 4) * 3, 2.6, 2, ["#ffffff", "#f1f9fc", "#dcedf4"]);
+    if (s.w > WIDE) {
+      const p = s.L - 56; // 국회의사당과 평화의 탑
+      s.rect(p - 26, f - 15, 53, 16, stone[1]); s.rect(p - 26, f - 15, 53, 1, stone[0]); for (let x = -24; x < 25; x += 4) { s.rect(p + x, f - 11, 2, 4, "#6d675c"); s.light(p + x, f - 11, 2, 4); s.rect(p + x, f - 5, 2, 4, "#6d675c"); } eave(s, p, f - 16, 27, 6, copper, .8);
+      tower(s, p, f, 42, () => 4, stone, (x, i) => i > 34 && Math.abs(x) < 3 && x % 2 === 0 ? "#6d675c" : null); form(s, p, f - 35, [-3, -3, 3, 3], oval(0, 0, 2.8, 2.8), ["#ffffff", "#f8f6ea", "#d8d2c0"], "#5d584f"); s.light(p - 2, f - 37, 5, 5, "#fff0b8"); tower(s, p, f - 42, 17, i => 5 * (1 - i / 17), copper); s.rect(p, f - 66, 1, 7, "#8d99a3"); s.rect(p + 1, f - 66, 5, 3, "#ffffff"); s.rect(p + 1, f - 66, 1, 3, "#dd4438"); s.rect(p + 5, f - 66, 1, 3, "#dd4438"); s.rect(p + 3, f - 65, 1, 1, "#dd4438");
+      const q = s.R + 58, brick = ["#d99a72", "#b87350", "#885039"]; // 성처럼 생긴 호텔
+      for (const [x, half, tall, roof] of [[0, 9, 34, 17], [-17, 9, 19, 10], [17, 9, 19, 10], [-28, 4, 24, 13], [28, 4, 24, 13]]) { tower(s, q + x, f, tall, () => half, brick, (dx, i) => i < 3 ? stone[1] : i === tall - 1 ? stone[0] : null); for (let y = 6; y < tall - 2; y += 4) for (let k = -half + 2; k < half; k += 3) { s.rect(q + x + k, f - y, 1, 2, "#5c4238"); if (noise(x + k, y) < .6) s.light(q + x + k, f - y, 1, 2); } tower(s, q + x, f - tall, roof, i => (half + 1) * (1 - i / roof) ** .8, copper); }
+    }
+    s.glow();
+    for (const [x, size, n] of [[s.L + 13, 6, 0], [s.L - 13, 5, 1], [s.R - 18, 5, 0], [s.R + 19, 6, 1], [s.L - 90, 7, 0], [s.R + 96, 7, 0], [s.L - 24, 6, 0]]) { const y = s.b + 2; s.cast(x, y, size - 1); s.rect(x, y - 6, 2, 7, "#6b4636"); s.clump(x - size * .5, y - size - 3, size * .8, size * .6, maple[n]); s.clump(x + size * .6, y - size - 3, size * .8, size * .6, maple[n]); s.clump(x, y - size - 6, size, size * .8, maple[n]); }
+    form(s, s.L - 1, s.b + 7, [-16, -4, 16, 4], oval(0, 0, 15.5, 3.4), ["#ffffff", "#e3f1f8", "#b9d3e2"], "#8fb0c4"); // 작은 아이스하키장
+  }, move(c, s, tick) {
+    const p = painter(c), x0 = s.L - 9, x1 = s.L + 8, t = tick * .035 % 2, at = t < 1 ? t : 2 - t, y = s.b + 7;
+    person(p, x0, y, "#d8433a", "#2f3546", SKINS[0], "#d8433a"); person(p, x1, y, "#3568b0", "#2f3546", SKINS[2], "#3568b0");
+    for (const [x, d] of [[x0 + 3, 1], [x1 - 2, -1]]) { p.rect(x, y - 4, 1, 2, "#9a6b3f"); p.rect(x + d, y - 2, 1, 2, "#9a6b3f"); p.rect(x + d * 2, y, 1, 1, "#9a6b3f"); }
+    p.rect(x0 + 5 + at * (x1 - x0 - 9), y + 1, 2, 1, "#22242c");
+  } },
+
+  643: { names: ["성 바실리 대성당", "크렘린 스파스카야 탑", "자작나무 숲"], sides: [["겨울 궁전"], ["시베리아 횡단 열차"]], flower: ["카밀러", "#ffffff", "#ffcf3f", "round"], city: true, cars: false, draw(s) {
+    const brick = ["#d97758", "#b54b3b", "#7e302c"], white = ["#ffffff", "#ece6da", "#b9b2a8"], gold = ["#ffe08a", "#e6b040", "#a87522"], f = s.b + 1;
+    s.ridge(22, 8, .04, 2, "#b9cbd0"); s.canopy(x => s.b - 13 - Math.sin(x * .06) * 3, ["#d6bf66", "#a9a055", "#75804c"]);
+    for (let x = 3; x < s.w; x += 6) { const tall = 15 + noise(x, 3) * 9, at = Math.round(x + noise(x, 2) * 4); for (let i = 0; i < tall; i++) s.rect(at, s.b - 3 - i, 1, 1, noise(at, i) < .25 ? "#4b4a4c" : "#f3f0ea"); s.clump(at, s.b - 4 - tall, 3.4, 3, ["#f3d76d", "#d0b04c", "#98893f"]); } // 하얀 줄기의 자작나무
+    s.field(() => s.b - 4, ["#b4c17d", "#93a667", "#738a55"]);
+    s.mark();
+    const onion = (cx, base, size, tones, pick) => { const high = Math.round(size * 2.3); tower(s, cx, base, high, i => { const t = i / high; return t < .3 ? size * (.7 + Math.sin(t / .3 * Math.PI / 2) * .3) : size * Math.cos((t - .3) / .7 * Math.PI / 2) ** 1.3; }, tones, pick); s.rect(cx, base - high - 3, 1, 3, gold[0]); };
+    // 성 바실리 대성당
+    const a = s.L; s.cast(a, f, 15); s.rect(a - 15, f - 9, 31, 10, brick[1]); s.rect(a - 15, f - 9, 31, 1, white[0]); for (let x = -13; x < 14; x += 5) { s.rect(a + x, f - 6, 3, 7, "#5a2a28"); s.rect(a + x, f - 7, 3, 1, white[1]); s.light(a + x + 1, f - 5, 1, 4); }
+    tower(s, a, f - 9, 24, i => 4.5, brick, (x, i) => i % 6 === 5 ? white[1] : null); tower(s, a, f - 33, 17, i => 5 * (1 - i / 17) + 1, brick, (x, i) => i % 4 === 0 ? white[1] : null); onion(a, f - 49, 2.6, gold);
+    const red = "#d6453c", green = "#3f9a68", blue = "#3b74c4";
+    for (const [x, tall, size, tones, pick] of [[-8, 21, 4.4, ["#7fb5ee", "#4581cf", "#2b579a"], (dx, i) => (dx + i + 40) % 4 < 2 ? "#f5f3ea" : null], [8, 23, 4.4, ["#74c793", green, "#296c49"], (dx, i) => (dx - i + 80) % 4 < 2 ? "#f2cf5b" : null], [-13, 11, 3.8, ["#f08a6c", red, "#98302c"], (dx, i) => (dx + 40) % 2 ? "#f5f3ea" : null], [13, 12, 3.8, ["#7fb5ee", blue, "#2b579a"], (dx, i) => i % 3 === 0 ? "#f2cf5b" : null], [0, 8, 4, ["#74c793", green, "#296c49"], (dx, i) => (dx + i + 40) % 3 === 0 ? red : null]]) { tower(s, a + x, f - 7, tall - 4, () => size - 1.4, brick, (dx, i) => i % 5 === 4 ? white[1] : dx === 0 && i % 5 === 2 ? "#5a2a28" : null); onion(a + x, f - 7 - tall + 4, size, tones, pick); s.light(a + x, f - tall, 1, 2); }
+    // 크렘린 성벽과 스파스카야 탑
+    const r = s.R; for (let x = -18; x <= (s.w > WIDE ? 20 : 18); x++) { s.rect(r + x, f - 11, 1, 12, x % 7 === 0 ? brick[2] : brick[1]); if ((x + 60) % 4 < 2) s.rect(r + x, f - 14, 1, 3, brick[0]); } s.cast(r, f, 8);
+    tower(s, r, f, 30, () => 6.4, brick, (x, i) => i < 9 && Math.abs(x) < 3 ? "#43302f" : i > 27 || i === 11 ? white[1] : null); for (const x of [-7, 7]) tower(s, r + x, f - 27, 8, i => 1 - i / 9, white);
+    tower(s, r, f - 30, 13, () => 4.6, brick, (x, i) => i === 12 ? white[0] : null); form(s, r, f - 36, [-4, -4, 4, 4], oval(0, 0, 3.8, 3.8), ["#3a3c46", "#2b2d36", "#1d1e26"], gold[0]); s.rect(r, f - 39, 1, 4, gold[0]); s.rect(r, f - 36, 3, 1, gold[0]); s.light(r - 3, f - 39, 7, 7, "#ffe6a0");
+    tower(s, r, f - 43, 6, () => 3, white, (x, i) => i < 5 && x % 2 === 0 ? "#6d4a48" : null); tower(s, r, f - 49, 16, i => 4.4 * (1 - i / 16), ["#6fb893", "#3f8a68", "#285d48"]); s.rect(r - 1, f - 67, 3, 2, "#e0453e"); s.light(r - 1, f - 67, 3, 2, "#ff6a55");
+    if (s.w > WIDE) {
+      const p = s.L - 58, mint = ["#a6dcc9", "#74b8a3", "#4c8979"]; // 겨울 궁전
+      s.rect(p - 32, f - 20, 65, 21, mint[1]); s.rect(p - 32, f - 20, 65, 2, white[0]); s.rect(p - 32, f - 10, 65, 1, white[0]); for (let x = -31; x < 32; x += 5) { s.rect(p + x, f - 18, 1, 18, white[0]); s.rect(p + x + 2, f - 16, 2, 4, "#56606b"); s.light(p + x + 2, f - 16, 2, 4); s.rect(p + x + 2, f - 7, 2, 5, "#56606b"); s.light(p + x + 2, f - 7, 2, 5); s.rect(p + x, f - 23, 1, 3, gold[1]); }
+      form(s, p, f - 20, [-9, -7, 9, 0], poly([-9, 0], [0, -6], [9, 0]), white); s.shade(p + 18, f - 20, 15, 20, .16);
+      const q = s.R + 54; s.rect(q - 26, f + 3, 80, 1, "#6a5a50"); // 시베리아 횡단 열차
+      for (const [x, wide, tones] of [[-24, 20, ["#e26150", "#bf3f38", "#8b2a2a"]], [-2, 21, ["#5f9f78", "#3c7a5a", "#27543f"]], [21, 21, ["#5f9f78", "#3c7a5a", "#27543f"]]]) { s.rect(q + x, f - 9, wide, 11, tones[1]); s.rect(q + x, f - 10, wide, 1, "#cfd4d8"); s.rect(q + x, f - 9, wide, 1, tones[0]); s.rect(q + x, f - 2, wide, 1, "#f2cf5b"); for (let k = 2; k < wide - 2; k += 4) { s.rect(q + x + k, f - 7, 2, 3, "#35424f"); s.light(q + x + k, f - 7, 2, 3); } for (const k of [3, 6, wide - 7, wide - 4]) s.rect(q + x + k, f + 1, 2, 2, "#2c2a2e"); }
+    }
+    s.glow();
+    // 탁자 위의 마트료시카
+    const t = s.R + (s.view < 150 ? 5 : 1), y = s.b + 6; s.cast(t, y, 10); s.rect(t - 11, y - 5, 23, 2, "#b67c4b"); s.rect(t - 11, y - 5, 23, 1, "#dba46c"); s.rect(t - 9, y - 3, 2, 4, "#7d5132"); s.rect(t + 8, y - 3, 2, 4, "#7d5132");
+    for (const [x, high, tones] of [[-7, 11, ["#f0705c", "#d6403c", "#972a2c"]], [1, 9, ["#f9c95a", "#e79f33", "#ab6c1e"]], [7, 7, ["#6fb0e6", "#3f7fc4", "#295890"]]]) { const wide = high * .34; tower(s, t + x, y - 5, high, i => i < high * .6 ? wide * (.75 + Math.sin(i / (high * .6) * Math.PI) * .25) : wide * .72 * Math.sqrt(Math.max(0, 1 - ((i - high * .72) / (high * .32)) ** 2)), tones); const top = y - 4 - Math.round(high * .82); s.rect(t + x - 1, top, 3, 2, "#ffe3c8"); s.rect(t + x - 1, top, 1, 1, "#3a2420"); s.rect(t + x + 1, top, 1, 1, "#3a2420"); s.rect(t + x, top + 4, 1, 1, "#fff6e0"); if (high > 8) s.rect(t + x - 1, top + 5, 3, 1, "#fff6e0"); }
+  } },
+
+  356: { names: ["타지마할", "인도문", "히말라야"], sides: [["하와 마할"], ["붉은 성"]], flower: ["연꽃", "#ffb5cf", "#ffd34d", "cup"], city: true, cars: false, draw(s) {
+    const marble = ["#ffffff", "#f0ebe4", "#bcb6bb"], sand = ["#f2cb92", "#d4a264", "#9c713f"], rose = ["#f2a183", "#d6765c", "#9f4c3f"], f = s.b + 1;
+    s.peaks([[s.mid - 24, 64], [s.mid + 20, 58], [s.mid - 74, 52], [s.mid + 78, 60], [s.mid - 132, 58], [s.mid + 136, 50]], "#aebfd4", "#8b9fba", 26);
+    s.canopy(x => s.b - 9 - Math.sin(x * .08) * 2, ["#9fb96c", "#76965a", "#54764a"]); s.field(() => s.b - 3, ["#dccb8c", "#bfae70", "#9a8c58"]);
+    s.mark();
+    const bulb = (cx, base, size, tones) => { const high = Math.round(size * 2); tower(s, cx, base, high, i => { const t = i / high; return t < .35 ? size * (.86 + Math.sin(t / .35 * Math.PI / 2) * .14) : size * Math.cos((t - .35) / .65 * Math.PI / 2) ** .95; }, tones); s.rect(cx, base - high - 2, 1, 3, "#e0b04a"); };
+    // 타지마할
+    const a = s.L; s.cast(a, f, 17); s.rect(a - 18, f - 4, 37, 5, marble[1]); s.rect(a - 18, f - 4, 37, 1, marble[0]); s.shade(a + 8, f - 4, 11, 5, .15);
+    for (const x of [-16, 16]) { tower(s, a + x, f - 4, 32, i => i % 10 === 9 ? 2 : 1, marble); bulb(a + x, f - 36, 1.8, marble); }
+    s.rect(a - 11, f - 21, 23, 17, marble[1]); s.rect(a - 11, f - 21, 23, 1, marble[0]); s.shade(a + 6, f - 20, 6, 16, .14); s.rect(a - 4, f - 24, 9, 20, marble[0]); s.rect(a - 4, f - 24, 9, 1, marble[2]);
+    for (const [x, y, wide, high] of [[-2, 4, 5, 13], [-9, 5, 3, 6], [-9, 13, 3, 5], [7, 5, 3, 6], [7, 13, 3, 5]]) { s.rect(a + x, f - y - high, wide, high, "#8f8a9a"); s.rect(a + x, f - y - high, 1, 1, marble[1]); s.rect(a + x + wide - 1, f - y - high, 1, 1, marble[1]); s.light(a + x + 1, f - y - high + 1, wide - 2, high - 1); }
+    for (const x of [-8, 8]) bulb(a + x, f - 21, 2.8, marble); tower(s, a, f - 24, 3, () => 5, marble); bulb(a, f - 27, 7, marble);
+    // 인도문
+    const r = s.R; s.cast(r, f, 13); s.rect(r - 14, f - 2, 29, 3, sand[2]); s.rect(r - 14, f - 2, 29, 1, sand[0]);
+    for (let y = 0; y < 34; y++) for (let x = -12; x <= 12; x++) { if (y < 22 && Math.abs(x) < 5 && (y < 16 || Math.hypot(x, y - 16) < 5)) continue; s.rect(r + x, f - 3 - y, 1, 1, y === 26 || y === 33 || y === 15 ? sand[0] : y % 5 === 2 ? "#c08f54" : x < -7 ? sand[0] : x > 7 ? sand[2] : sand[1]); }
+    s.rect(r - 14, f - 30, 29, 2, sand[0]); s.rect(r - 10, f - 39, 21, 3, sand[1]); s.rect(r - 7, f - 41, 15, 2, sand[0]); for (const x of [-4, -2, 0, 2, 4]) s.rect(r + x, f - 33, 1, 2, "#7d5930"); s.light(r - 4, f - 18, 1, 15, "#ffb15c"); s.light(r + 4, f - 18, 1, 15, "#ffb15c");
+    if (s.w > WIDE) {
+      const p = s.L - 58; // 벌집 같은 창의 하와 마할
+      for (let row = 0; row < 5; row++) { const half = [25, 24, 19, 13, 7][row], y = f - row * 9; s.rect(p - half, y - 8, half * 2 + 1, 9, rose[1]); s.rect(p - half, y - 8, half * 2 + 1, 1, "#fff0dc"); for (let x = -half + 1; x + 4 <= half; x += 6) { s.rect(p + x, y - 6, 4, 6, rose[0]); s.rect(p + x + 1, y - 5, 2, 4, "#7a3a34"); s.rect(p + x, y - 7, 4, 1, "#fff0dc"); s.light(p + x + 1, y - 5, 2, 3); } s.shade(p + half * .5, y - 8, half * .5 + 1, 9, .15); } for (const x of [-4, 4]) bulb(p + x, f - 44, 2.4, rose);
+      const q = s.R + 58, red = ["#e58a68", "#c25b45", "#8c3c33"]; // 붉은 성
+      s.rect(q - 32, f - 17, 65, 18, red[1]); for (let x = -32; x < 33; x += 3) s.rect(q + x, f - 19, 2, 2, red[0]); s.rect(q - 32, f - 14, 65, 1, red[0]); for (let x = -28; x < 30; x += 6) s.rect(q + x, f - 10, 1, 4, red[2]);
+      for (const x of [-9, 9]) { tower(s, q + x, f, 31, i => i > 27 ? 5 : 4, red, (dx, i) => i % 7 === 6 ? red[0] : null); bulb(q + x, f - 31, 3.4, marble); } s.rect(q - 5, f - 22, 11, 23, red[1]); s.rect(q - 3, f - 14, 7, 15, "#532825"); s.light(q - 2, f - 13, 5, 13, "#ffb15c"); for (let x = -4; x < 6; x += 3) bulb(q + x, f - 22, 1.3, marble); s.rect(q, f - 46, 1, 20, "#8d99a3"); s.rect(q + 1, f - 46, 7, 2, "#f0943c"); s.rect(q + 1, f - 44, 7, 2, "#ffffff"); s.rect(q + 1, f - 42, 7, 2, "#3f9a5a"); s.rect(q + 4, f - 44, 1, 1, "#33519a");
+    }
+    s.glow();
+    for (const [x, tall] of [[s.L - 24, 17], [s.R + 20, 18], [s.L - 92, 20], [s.R + 98, 20]]) palm(s, x, s.b + 2, tall);
+    s.rect(s.R - 1, s.b + 7, 1, 1, "#ead6a0");
+  }, move(c, s, tick) {
+    const p = painter(c), side = s.view < 150 ? 6 : 0, y = s.b + 6, x0 = s.R - 11 + side, x1 = s.R + 8 + side, t = tick * .025 % 1.5, go = Math.min(1, t);
+    const x = Math.floor((s.w + 60) - (tick * .35 + s.w * .35) % (s.w + 60)) - 30, b = s.b + 3; // 오토릭샤
+    p.rect(x, b - 9, 12, 2, "#f2c530"); p.rect(x + 1, b - 10, 10, 1, "#ffe07a"); p.rect(x + 11, b - 7, 1, 4, "#f2c530"); p.rect(x + 5, b - 7, 1, 4, "#2c7a4c"); p.rect(x + 1, b - 7, 1, 3, "#2c7a4c"); p.rect(x + 2, b - 7, 3, 3, "#bfe0ea"); p.rect(x + 7, b - 7, 2, 2, SKINS[2]); p.rect(x + 7, b - 5, 3, 2, "#a8865a"); p.rect(x, b - 4, 12, 3, "#2f8f58"); p.rect(x - 1, b - 3, 2, 2, "#2f8f58"); p.rect(x, b - 1, 2, 2, "#25262c"); p.rect(x + 8, b - 1, 3, 2, "#25262c"); p.rect(x - 1, b - 3, 1, 1, "#fff0b8");
+    person(p, x0, y, "#f6f4ec", "#f6f4ec", SKINS[2], "#2f6fc0"); person(p, x1, y, "#f6f4ec", "#f6f4ec", SKINS[3], "#2b2020"); // 크리켓
+    const swing = t > .9 && t < 1.2; if (swing) p.rect(x0 + 3, y - 6, 4, 1, "#d9aa66"); else { p.rect(x0 + 3, y - 5, 1, 4, "#d9aa66"); p.rect(x0 + 4, y - 3, 1, 3, "#d9aa66"); }
+    for (const k of [-4, -2]) p.rect(x0 + k, y - 4, 1, 5, "#e8cf9a"); p.rect(x1 - 2, y - 7 + (t < .1 ? -2 : 0), 1, 2, SKINS[3]);
+    p.rect(t < 1 ? x1 - 3 - go * (x1 - x0 - 8) : x0 + 5 + (t - 1) * 50, t < 1 ? y - 6 + Math.abs(Math.sin(go * 4.7)) * 4 - 1 : y - 6 - (t - 1) * 30, 1, 1, "#c93a32");
+  } },
+
+  "076": { names: ["구세주 그리스도상", "빵산"], sides: [["아마존 열대우림"], ["이구아수 폭포"]], flower: ["이페", "#ffd83d", "#e09a1c", "spray"], city: true, cars: false, draw(s) {
+    const jungle = ["#8cbb62", "#5c934e", "#3a6c42"], rock = ["#c3b8ab", "#9c9086", "#716861"], stone = ["#ffffff", "#e8e6df", "#aeb1b6"], f = s.b - 2;
+    s.ridge(26, 12, .045, 1, "#a7c3c2"); s.ridge(15, 9, .06, 4, "#8db3a6");
+    // 코르코바두 산
+    const a = s.L, hill = (cx, high, wide, power) => x => { const d = Math.abs(x - cx) / wide; return d < 1 ? s.b - high * (1 - d ** power) ** 1.1 : s.b + 3; };
+    s.terrain(hill(a, 40, 34, 1.5), (x, y, top) => y > top + 3 && noise(x >> 1, y >> 2) < .1 ? rock[1] : dither(x, y, (x - a) / 60 + .5) ? jungle[2] : jungle[1], a - 34, a + 34);
+    for (let i = 0; i < 46; i++) { const x = a - 31 + noise(i, 3) * 62, top = hill(a, 40, 34, 1.5)(x); s.clump(x, top + 2 + noise(i, 7) * (s.b - top - 3), 3, 2, jungle); }
+    // 빵산과 케이블카
+    const r = s.R; s.terrain(hill(r, 46, 17, 2.8), (x, y, top) => { const d = (x - r) / 17; return y < top + 3 ? jungle[y < top + 1 ? 0 : 1] : y > s.b - 9 - noise(x, 4) * 5 ? jungle[Math.floor(noise(x >> 1, y >> 1) * 3)] : (x + Math.round(Math.sin(y * .3))) % 6 === 0 ? rock[2] : d > .35 ? rock[2] : d > -.3 ? rock[1] : rock[0]; }, r - 17, r + 17);
+    s.terrain(hill(r - 22, 19, 13, 1.8), (x, y, top) => y < top + 1 ? jungle[0] : jungle[x < r - 22 ? 1 : 2], r - 35, r - 9);
+    for (let i = 0; i <= 20; i++) s.rect(r - 21 + i, s.b - 20 - i * 1.28 + Math.sin(i / 20 * Math.PI) * 3, 1, 1, "#4b5560");
+    if (s.w > WIDE) {
+      const left = s.L - 22; s.canopy(x => s.b - 25 - Math.sin(x * .12) * 5 - noise(x >> 3, 2) * 6, jungle, 0, left); // 아마존 밀림
+      for (let x = 6; x < left; x += 15) { const tall = 34 + noise(x, 6) * 14; s.rect(x, s.b - tall, 2, tall, "#8d7156"); s.rect(x + 1, s.b - tall, 1, tall, "#5e4836"); s.clump(x - 4, s.b - tall, 6, 3, jungle); s.clump(x + 6, s.b - tall + 1, 6, 3, jungle); s.clump(x + 1, s.b - tall - 3, 7, 4, jungle); }
+      for (let i = 0; i < 7; i++) { const x = s.L - 84 + i * 8, y = s.b - 14 - noise(i, 8) * 12; s.rect(x, y, 2, 2, ["#e8503f", "#3f87d8", "#f6c93c"][i % 3]); s.rect(x + 1, y + 2, 1, 2, "#2d5fa0"); }
+      const q = s.R + 62; // 이구아수 폭포
+      for (let x = -38; x <= 40; x++) { const step = noise(x >> 3, 3) * 5, top = s.b - 32 - step, fall = (x + 40) % 13 < 9, shelf = s.b - 15 - noise(x >> 2, 5) * 3; for (let y = Math.round(top); y < s.b + 2; y++) s.rect(q + x, y, 1, 1, y < top + 3 ? jungle[x % 2] : fall ? noise(x, y >> 2) < .6 ? "#ffffff" : "#cde8f0" : Math.abs(y - shelf) < 2 ? jungle[0] : noise(x >> 1, y >> 1) < .5 ? "#8a6a55" : "#6c5043"); }
+      for (let i = 0; i < 20; i++) s.clump(q - 36 + i * 3.9, s.b - 1 - noise(i, 2) * 3, 3, 2, ["#ffffff", "#eff8fb", "#d8ebf1"]);
+    }
+    s.mark();
+    // 구세주 그리스도상
+    const y = s.b - 38; s.rect(a - 3, y - 4, 7, 6, stone[2]); s.rect(a - 3, y - 4, 7, 1, stone[0]); tower(s, a, y - 4, 19, i => 2.6 - i * .05, stone, (x, i) => x === 1 && i < 12 ? stone[2] : null); s.rect(a - 12, y - 21, 25, 2, stone[0]); s.rect(a - 12, y - 19, 25, 1, stone[2]); s.rect(a - 8, y - 18, 17, 1, stone[1]); s.rect(a - 5, y - 17, 11, 2, stone[1]); s.rect(a - 1, y - 27, 3, 4, stone[0]); s.rect(a + 1, y - 27, 1, 4, stone[2]);
+    s.glow(1.1);
+    s.water(3); // 바다와 해변
+    s.field(x => s.b + 2 + Math.sin(x * .09) * .9, ["#fbe9bd", "#ecd29a", "#cfae74"]); for (let x = 0; x < s.w; x += 3) if (noise(x, 9) < .7) s.rect(x, s.b + 1 + Math.sin(x * .09) * .9, 3, 1, "#ffffff");
+    for (const [x, colors] of [[s.L - 10, ["#e8503f", "#fff6e6"]], [s.R + 14, ["#3f8fd0", "#ffe07a"]], [s.L - 50, ["#f0a33c", "#fff6e6"]], [s.R + 52, ["#e8503f", "#fff6e6"]]]) { const b = s.b + 7; s.cast(x, b, 5); s.rect(x, b - 9, 1, 10, "#8a6a4c"); for (let i = 0; i < 5; i++) { const half = Math.round(6 * Math.sqrt(1 - ((4 - i) / 5) ** 2)); for (let k = -half; k <= half; k++) s.rect(x + k, b - 13 + i, 1, 1, colors[Math.floor((k + 9) / 3) % 2]); } s.rect(x + 2, b, 6, 1, colors[0]); }
+    palm(s, s.R + 20, s.b + 3, 17); palm(s, s.L - 21, s.b + 3, 19);
+  }, move(c, s, tick) {
+    const p = painter(c), side = s.view < 150 ? 6 : 0, t = tick * .008 % 2, at = (t < 1 ? t : 2 - t) * 20, x = s.R - 21 + at, y = s.b - 20 - at * 1.28 + Math.sin(at / 20 * Math.PI) * 3;
+    p.rect(x - 2, y + 1, 5, 3, "#e8503f"); p.rect(x - 1, y + 2, 3, 1, "#d9f0fa");
+    football(p, s.R - 11 + side, s.R + 8 + side, s.b + 6, tick, ["#fbd23c", "#3568b0"], ["#fbd23c", "#3568b0"], [SKINS[3], SKINS[1]]);
+  } },
+
+  250: { names: ["에펠탑", "개선문"], sides: [["몽생미셸"], ["라벤더 밭"]], flower: ["붓꽃", "#8c74dd", "#ffd34d", "cup"], city: true, cars: false, draw(s) {
+    const cream = ["#fff4dc", "#ead9b8", "#b8a482"], slate = ["#8f9fb2", "#66778d", "#465468"], iron = ["#c69a72", "#97694a", "#674432"], green = ["#a3ba72", "#7c9a5a", "#597a4b"], f = s.b + 1;
+    s.ridge(18, 6, .05, 2, "#bccbd0");
+    for (let x = -4, i = 0; x < s.w; i++) { const wide = 13 + Math.floor(noise(i, 2) * 6), tall = 15 + Math.round(noise(i, 3) * 6), y = s.b - tall; s.rect(x, y, wide, tall, cream[i % 2 ? 1 : 0]); s.rect(x + wide - 1, y, 1, tall, cream[2]); s.rect(x, y - 4, wide, 4, slate[1]); s.rect(x + 1, y - 5, wide - 2, 1, slate[0]); s.rect(x + 3, y - 8, 2, 3, "#c98a66"); for (let v = 2; v < tall - 1; v += 5) for (let k = 2; k < wide - 2; k += 3) { s.rect(x + k, y + v, 1, 3, "#8b98a5"); if (noise(x + k, v) < .45) s.light(x + k, y + v, 1, 3); } s.rect(x, y + 6, wide, 1, cream[2]); x += wide; } // 파리의 지붕들
+    s.canopy(x => s.b - 6 - Math.sin(x * .1) * 1.5, green); s.field(() => s.b - 2, ["#c3cd8a", "#a2b26c", "#7f9457"]);
+    s.mark();
+    // 에펠탑
+    const a = s.L, half = i => i < 16 ? 14 - i * .42 : i < 32 ? 7 - (i - 16) * .2 : Math.max(.5, 3.6 * (1 - (i - 32) / 40) ** 1.2); s.cast(a, f, 14);
+    for (let i = 0; i < 72; i++) { const h = Math.round(half(i)), y = f - i; if (h < 2) { s.rect(a - h, y, h * 2 + 1, 1, iron[1]); continue; } const thick = i < 16 ? 5 : i < 32 ? 3 : 2; for (let x = -h; x <= h; x++) { const d = h - Math.abs(x); if (d >= thick && !(i > 10 && i < 16 && Math.hypot(x, i - 4) > 9) && i < 32) continue; if (d > 0 && d < thick - 1 && (x + i + 60) % 3 === 0) continue; s.rect(a + x, y, 1, 1, x < -h * .2 ? iron[0] : x > h * .4 ? iron[2] : iron[1]); } }
+    for (const [y, w] of [[16, 9], [32, 5], [62, 2]]) { s.rect(a - w, f - y - 1, w * 2 + 1, 2, iron[1]); s.rect(a - w, f - y - 1, w * 2 + 1, 1, iron[0]); s.light(a - w, f - y - 1, w * 2 + 1, 1, "#ffe08a"); } for (let i = 2; i < 70; i += 4) { const h = Math.round(half(i)); s.light(a - h, f - i, 1, 1, "#ffe08a"); s.light(a + h, f - i, 1, 1, "#ffe08a"); } s.light(a, f - 72, 1, 1, "#fff6d0");
+    // 개선문
+    const r = s.R; s.cast(r, f, 14);
+    for (let y = 0; y < 32; y++) for (let x = -14; x <= 14; x++) { if (Math.abs(x) < 5 && (y < 14 || Math.hypot(x, y - 14) < 5)) continue; s.rect(r + x, f - y, 1, 1, y === 24 || y === 31 || y === 2 ? cream[0] : y === 23 || y === 30 ? cream[2] : x > 8 ? "#cdb993" : x < -9 ? "#f6e8cb" : cream[1]); }
+    s.rect(r - 15, f - 25, 31, 1, cream[0]); s.rect(r - 15, f - 32, 31, 1, cream[0]); for (let x = -12; x < 13; x += 4) s.rect(r + x, f - 28, 2, 2, cream[2]); for (const x of [-11, 8]) { s.rect(r + x, f - 12, 4, 8, cream[2]); s.rect(r + x + 1, f - 13, 2, 7, cream[0]); s.rect(r + x, f - 20, 4, 3, cream[2]); } s.light(r - 4, f - 15, 1, 15, "#ffc46a"); s.light(r + 4, f - 15, 1, 15, "#ffc46a");
+    if (s.w > WIDE) {
+      const p = s.L - 60; // 바위섬 위의 몽생미셸
+      s.glow(); s.field(() => s.b - 3, ["#cfd9c4", "#a9c0bd", "#86a6ac"], 0, s.L - 26); s.mark(); s.crag(p, f, 26, 24, 5, ["#d2c3a8", "#b3a48a", "#8b7d69", "#675d50"], green, 2);
+      for (const [x, y, wide, high] of [[-20, 8, 9, 7], [-11, 13, 9, 9], [-3, 18, 15, 12], [9, 13, 9, 9], [15, 7, 8, 7]]) { s.rect(p + x, f - y - high, wide, high, cream[1]); s.shade(p + x + wide * .6, f - y - high, wide * .4, high, .2); s.rect(p + x - 1, f - y - high - 1, wide + 2, 2, slate[1]); s.rect(p + x, f - y - high - 2, wide, 1, slate[0]); for (let k = 2; k < wide - 1; k += 3) { s.rect(p + x + k, f - y - high + 3, 1, 2, "#6b665e"); s.light(p + x + k, f - y - high + 3, 1, 2); } }
+      tower(s, p + 4, f - 30, 9, () => 3, cream); tower(s, p + 4, f - 39, 18, i => 3.4 * (1 - i / 18), slate); s.rect(p + 4, f - 59, 1, 3, "#e6b040"); s.rect(p - 26, f - 3, 53, 4, cream[2]); for (let x = -26; x < 27; x += 3) s.rect(p + x, f - 5, 2, 2, cream[1]);
+      const from = s.R + 24; // 보랏빛 라벤더 밭과 돌집
+      s.glow(); s.terrain(x => s.b - 8 - Math.sin((x - from) * .05) * 2, (x, y) => { const d = Math.max(1, y - s.b + 12), v = Math.floor(((x - from - 50) / d + 60) * 2.2) % 2; return v ? noise(x, y) < .4 ? "#b79af0" : "#8d6ccb" : noise(x, y) < .5 ? "#6b9258" : "#7ba263"; }, from, s.w); s.mark();
+      const q = s.R + 72, y = s.b - 8; s.rect(q - 9, y - 9, 19, 11, "#e6cda4"); s.shade(q + 3, y - 9, 7, 11, .18); eave(s, q, y - 10, 11, 5, ["#ee9a6c", "#cf6f48", "#984c35"], 1.3); s.rect(q - 1, y - 4, 3, 6, "#6b82a8"); s.rect(q - 7, y - 6, 3, 3, "#6b82a8"); s.light(q - 7, y - 6, 3, 3); for (const x of [-15, 15, 20]) s.pine(q + x, y + 2, 17, true);
+    }
+    s.glow();
+    // 카페 탁자 위의 바게트, 크루아상, 커피
+    const t = s.R + (s.view < 150 ? 5 : 1), y = s.b + 6; s.cast(t, y, 9);
+    for (const [x, d] of [[-13, 1], [12, -1]]) { s.rect(t + x, y - 9, 1, 10, "#7a4c33"); s.rect(t + x, y - 9, 2, 1, "#a8724c"); s.rect(t + x + (d > 0 ? 0 : -4), y - 4, 5, 1, "#c98d55"); s.rect(t + x + d * 4, y - 3, 1, 4, "#7a4c33"); }
+    s.rect(t - 7, y - 6, 15, 1, "#ffffff"); s.rect(t - 7, y - 5, 15, 2, "#dd4f45"); for (let x = -6; x < 8; x += 3) s.rect(t + x, y - 5, 1, 2, "#ffffff"); s.rect(t, y - 3, 1, 4, "#4a4450"); s.rect(t - 2, y, 5, 1, "#4a4450");
+    for (let i = 0; i < 9; i++) { s.rect(t - 6 + i, y - 8 - (i >> 2), 1, 2, i % 3 === 1 ? "#ffe2a6" : "#d9954a"); } // 바게트
+    s.rect(t + 2, y - 7, 1, 1, "#c27a35"); s.rect(t + 3, y - 8, 2, 1, "#eeb060"); s.rect(t + 5, y - 7, 1, 1, "#c27a35"); s.rect(t + 6, y - 8, 2, 2, "#ffffff"); s.rect(t + 6, y - 8, 2, 1, "#6b4330");
+    for (const x of [s.L - 18, s.L + 18, s.R + 20, s.R - 20]) s.tree(x, s.b + 3, 4);
+  } },
+
+  826: { names: ["빅 벤", "런던 아이"], sides: [["스톤헨지"], ["타워 브리지"]], flower: ["장미", "#ef6a80", "#b3304a", "round"], city: true, cars: false, draw(s) {
+    const stone = ["#f7e2ae", "#d9b97c", "#a07f4c"], slate = ["#8492a2", "#5d6b7c", "#3f4a5a"], green = ["#a6c072", "#7fa25c", "#5b7f4d"], f = s.b + 1;
+    s.ridge(20, 5, .05, 2, "#b9c6c8"); s.skyline(11, 22, ["#c3a791", "#b2978a", "#cdbba6"]);
+    s.canopy(x => s.b - 7 - Math.sin(x * .09) * 2, green); s.field(() => s.b - 3, ["#a9cc72", "#88b05c", "#68904d"]);
+    s.mark();
+    // 국회의사당과 시계탑 빅 벤
+    const a = s.L; s.cast(a, f, 15); s.rect(a - 16, f - 15, 33, 16, stone[1]); s.rect(a - 16, f - 15, 33, 1, stone[0]); for (let x = -16; x < 17; x += 4) { s.rect(a + x, f - 19, 1, 19, x < 0 ? stone[0] : stone[2]); s.rect(a + x + 2, f - 12, 1, 4, "#6d5c46"); s.rect(a + x + 2, f - 6, 1, 4, "#6d5c46"); s.light(a + x + 2, f - 12, 1, 4); }
+    tower(s, a, f, 46, () => 4.6, stone, (x, i) => i > 4 && i % 9 === 0 ? stone[0] : Math.abs(x) % 3 === 1 && i % 9 > 2 ? stone[2] : null); tower(s, a, f - 43, 13, () => 5.6, stone, (x, i) => i === 0 || i === 12 ? "#ffe9a8" : null);
+    form(s, a, f - 49, [-5, -5, 5, 5], oval(0, 0, 4.7, 4.7), ["#ffffff", "#fbf8ea", "#e2dcc4"], "#4f4a45"); s.rect(a, f - 52, 1, 4, "#25262c"); s.rect(a, f - 49, 3, 1, "#25262c"); s.light(a - 3, f - 52, 7, 7, "#fff0b8");
+    tower(s, a, f - 56, 6, i => 5.6 - i * .5, slate); tower(s, a, f - 62, 4, () => 2.4, ["#ffe08a", "#e0ab44", "#a87522"]); tower(s, a, f - 66, 9, i => 2.8 * (1 - i / 9), slate);
+    // 런던 아이
+    const r = s.R, cy = f - 23, ring = 18, steel = ["#ffffff", "#dce5ec", "#9fb0be"];
+    for (let i = 0; i < 20; i++) { s.rect(r - 1 - i * .42, cy + i + 2, 2, 1, steel[1]); s.rect(r + 1 + i * .42, cy + i + 2, 2, 1, steel[2]); }
+    for (let k = 0; k < 12; k++) for (let i = 2; i < ring - 1; i++) s.rect(r + Math.cos(k * Math.PI / 6) * i, cy + Math.sin(k * Math.PI / 6) * i, 1, 1, "#c3d0da");
+    for (let y = -ring - 1; y <= ring + 1; y++) for (let x = -ring - 1; x <= ring + 1; x++) { const d = Math.hypot(x, y); if (d > ring - 2 && d < ring) s.rect(r + x, cy + y, 1, 1, x + y < 0 ? steel[0] : steel[2]); }
+    for (let k = 0; k < 16; k++) { const x = r + Math.cos(k * Math.PI / 8) * ring, y = cy + Math.sin(k * Math.PI / 8) * ring; s.rect(x - 1, y - 1, 3, 2, "#5f86ab"); s.rect(x - 1, y - 1, 1, 1, "#d9efff"); s.light(x, y, 1, 1, "#9fd4ff"); } s.rect(r - 1, cy - 1, 3, 3, steel[2]); s.cast(r, f, 9);
+    if (s.w > WIDE) {
+      const p = s.L - 60, grey = ["#d3d0c6", "#a9a69c", "#77756f"]; // 스톤헨지
+      s.glow(); s.field(x => s.b - 6 - Math.sin((x - p) * .04 + 1.5) * 3, ["#b4d07c", "#90b463", "#6f9552"], 0, s.L - 26); s.mark();
+      for (const [x, y, tall, lintel] of [[-26, -3, 14, 0], [-16, -4, 17, 9], [-7, -4, 17, 0], [3, -5, 20, 10], [13, -5, 20, 0], [23, -3, 15, 0], [-21, 2, 9, 0], [-1, 3, 7, 0], [18, 3, 12, 9], [27, 3, 12, 0]]) { s.cast(p + x, f + y, 3); tower(s, p + x, f + y, tall, i => 2.4 - i / tall * .5 + noise(x, i >> 2) * .5, grey, (dx, i) => noise(dx + x, i) < .12 ? grey[2] : null); if (lintel) { s.rect(p + x - 3, f + y - tall - 3, lintel + 7, 3, grey[1]); s.rect(p + x - 3, f + y - tall - 3, lintel + 7, 1, grey[0]); } }
+      const q = s.R + 64, deck = f - 8, blue = ["#8fc3e6", "#5c9bcb", "#3b6f9b"]; // 타워 브리지
+      for (let x = -40; x <= 40; x++) { const d = Math.abs(x); if (d > 15) { const y = deck - 1 - Math.round(22 * (1 - (d - 15) / 26) ** 2); s.rect(q + x, y, 1, 2, blue[1]); if (d % 3 === 0) s.rect(q + x, y, 1, deck - y, blue[0]); } } s.rect(q - 40, deck, 81, 2, blue[0]); s.rect(q - 40, deck + 2, 81, 1, blue[2]);
+      s.rect(q - 12, f - 32, 25, 2, blue[0]); s.rect(q - 12, f - 28, 25, 1, blue[1]); for (let x = -12; x < 13; x += 3) s.rect(q + x, f - 31, 1, 4, blue[1]);
+      for (const x of [-14, 14]) { tower(s, q + x, f + 3, 38, i => i < 9 ? 6 : 4.6, stone, (dx, i) => i < 9 ? i % 3 === 0 ? "#8f8678" : "#b5ac9b" : i % 10 === 5 && Math.abs(dx) < 3 ? "#6d5c46" : i % 10 === 9 ? stone[0] : null); tower(s, q + x, f - 35, 13, i => 4.4 * (1 - i / 13), slate); for (const k of [-4, 4]) tower(s, q + x + k, f - 34, 8, i => 1.2 * (1 - i / 9), slate); s.light(q + x - 1, f - 12, 3, 2); s.light(q + x - 1, f - 22, 3, 2); }
+      for (let x = -38; x < 40; x += 6) s.light(q + x, deck, 1, 1);
+    }
+    s.glow();
+    for (const x of [s.L - 20, s.R + 22, s.R - 22]) s.tree(x, s.b + 3, 4);
+    const b = s.L - 11, y = s.b + 6; s.cast(b, y, 3); s.rect(b - 3, y - 13, 7, 14, "#d8362f"); s.rect(b - 3, y - 13, 1, 14, "#f5695c"); s.rect(b + 3, y - 13, 1, 14, "#97231f"); s.rect(b - 2, y - 14, 5, 1, "#f5695c"); s.rect(b - 1, y - 12, 3, 1, "#fff6e6"); for (const v of [10, 7, 4]) { s.rect(b - 1, y - v, 1, 2, "#dff0f7"); s.rect(b + 1, y - v, 1, 2, "#dff0f7"); s.light(b - 1, y - v, 3, 2, "#fff0b8"); } // 빨간 공중전화 부스
+  }, move(c, s, tick) {
+    const p = painter(c), side = s.view < 150 ? 6 : 0, x = Math.floor((tick * .4 + s.w * .4) % (s.w + 60)) - 30, b = s.b + 2; // 빨간 이층 버스
+    p.rect(x, b - 13, 20, 13, "#d8362f"); p.rect(x, b - 14, 19, 1, "#f5695c"); p.rect(x, b - 7, 20, 1, "#fff0dc"); for (let k = 1; k < 18; k += 4) { p.rect(x + k, b - 12, 3, 3, pixels.sky === "night" ? "#ffe3a0" : "#cfe8f4"); p.rect(x + k, b - 5, 3, 3, pixels.sky === "night" ? "#ffe3a0" : "#cfe8f4"); } p.rect(x + 19, b - 2, 1, 1, "#fff0b8"); for (const k of [3, 14]) { p.rect(x + k, b - 1, 3, 3, "#25262c"); p.rect(x + k + 1, b, 1, 1, "#9aa3ad"); }
+    football(p, s.R - 11 + side, s.R + 8 + side, s.b + 6, tick, ["#e04038", "#ffffff"], ["#3c78c8", "#ffffff"], [SKINS[0], SKINS[3]]);
+  } },
+
   392: { names: ["후지산", "오층탑", "도쿄 타워"], sides: [["도리이"], ["일본 성"]], flower: ["벚꽃", "#ffc4d6", "#e8799b", "star"], city: true, cars: false, draw(s) {
     const slate = ["#8a97a3", "#5d6975", "#3d4751"], pink = ["#ffe3ec", "#f7b6cc", "#d788a8"], green = ["#a3bb78", "#7f9d62", "#5d7d52"];
     // 눈 덮인 후지산
@@ -2831,6 +3052,218 @@ function mouthOf(k, y, color) { return k.rows(11, y, ["#...##...#", ".###..###."
 const blush = (k, y, color = "#f0928a") => k.rows(3, y, ["###", "###"], { "#": color }).rows(26, y, ["###", "###"], { "#": color });
 
 const FOLK = {
+  124: {
+    name: "비버", fur: ["#d79c67", "#b07445", "#7d4c2d"], edge: "#45281a",
+    tail(k, s) { k.fill(limb(4.5, 7.6, [25, 55], [33, 51], [40 + s, 43]), ["#8a6a58", "#6b4f42", "#4b362e"], this.edge).print((x, y) => (x + y) % 4 === 0 || (x - y + 80) % 4 === 0 ? "#4b362e" : null); },
+    head(k, up, kind) {
+      k.both(oval(3.5, 4, 4, 4), this.fur, this.edge).print((x, y) => oval(3.8, 4.6, 2, 2)(x < 15.5 ? x : 31 - x, y) ? "#e9b596" : null);
+      k.fill((x, y) => oval(15.5, 12.5, 13.8, 10.4)(x, y) || oval(15.5, 18, 12, 6.6)(x, y), this.fur, this.edge).print((x, y) => oval(10.8, 19.5, 5.6, 4.2)(x < 15.5 ? x : 31 - x, y) ? ["#fbe6c8", "#f2d2aa", "#d3aa7d"] : null);
+      blush(k, 16);
+      k.rows(13, 21, [".####.", ".####.", ".####."], { "#": "#fffdf4" }).rows(15, 21, ["##", "##", "##"], { "#": "#d9d2c2" }).rows(12, 21, ["#....#", "#....#", "#....#", ".####."].map(row => row.replace("....", ".....").slice(0, 7)), { "#": this.edge });
+      mouthOf(k, 19, this.edge).rows(12, 15, [".######.", "########", ".######.", "..####.."], { "#": "#33201a" }).rows(14, 15, ["##"], { "#": "#8d7a72" });
+      if (kind === "cold") { // 방울 달린 털모자
+        k.fill((x, y) => oval(15.5, 6, 12, 10.5)(x, y) && y < 5, CLOTH.red, LINE).print((x, y) => y > -1 && y < 2 ? CLOTH.white : null);
+        k.fill(poly([2.5, 3.5], [28.5, 3.5], [28.5, 7.5], [2.5, 7.5]), CLOTH.red, LINE, 1).print(x => x % 3 === 0 ? CLOTH.red[2] : null);
+        k.fill(oval(15.5, -7, 4, 3.6), CLOTH.white, LINE, 1);
+      }
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.night, { r: 4.9 }); feetOf(k, CLOTH.brown, { rx: 6.2 }); k.both(poly([4, 54], [15, 54], [15, 57], [4, 57]), CLOTH.wool, LINE, 1); },
+        body(k, who) { // 털을 댄 두툼한 파카
+          torsoOf(k, CLOTH.navy, { hem: 50, flare: 1.2 }); for (let y = 30; y < 50; y++) k.dot(16, y, CLOTH.navy[2]); for (const y of [33, 38, 43]) k.rows(17, y, ["###"], { "#": CLOTH.straw[1] });
+          k.both(poly([6, 41], [12, 41], [12, 46], [6, 46]), CLOTH.navy, CLOTH.navy[2], 1);
+          armsOf(k, who, CLOTH.navy, { cut: .85, r: 4.1, wide: .3 }); k.both(oval(3, 39.5, 4.4, 2.2), CLOTH.wool, LINE, 1);
+          k.fill(oval(15.5, 25, 12, 4.2), CLOTH.wool, LINE, 1).print((x, y) => (x * 3 + y * 5) % 7 === 0 ? CLOTH.wool[2] : null);
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.denim, { r: 4.6 }); feetOf(k, CLOTH.brown, { rx: 6 }).print((x, y) => y > 60 ? CLOTH.oil : null); },
+        body(k, who) { // 빨강과 검정의 벌목꾼 체크 셔츠
+          const check = plaid(CLOTH.red, CLOTH.crimson, CLOTH.black, 6);
+          torsoOf(k, CLOTH.red, { hem: 46 }).print(check); for (let y = 26; y < 46; y++) k.dot(16, y, CLOTH.black[2]);
+          armsOf(k, who, CLOTH.red, { cut: .8, r: 3.8 }).print(check);
+          k.both(poly([8, 22], [14.5, 22], [15, 28.5], [8.5, 28]), CLOTH.red, LINE, 1); k.fill(poly([13, 22], [18.5, 22], [15.5, 27]), CLOTH.white, null, 1);
+        } },
+      hot: { legs(k, who) { legsOf(k, who.fur, { edge: who.edge, r: 4 }); k.both(poly([4.6, 43], [15.3, 43], [14.8, 51], [4.4, 51]), CLOTH.khaki, LINE); feetOf(k, CLOTH.white).print((x, y) => y > 60 ? CLOTH.red : null); },
+        body(k, who) { // 단풍잎 반소매 티셔츠
+          torsoOf(k, CLOTH.white, { hem: 46 });
+          k.rows(10, 30, [".....#.....", "....###....", ".#..###..#.", "###.###.###", ".#########.", "..#######..", "...#####...", "..###.###..", ".....#.....", ".....#....."], { "#": CLOTH.red[1] });
+          armsOf(k, who, CLOTH.red, { cut: .5, r: 3.9 }); k.fill(oval(15.5, 23.5, 7, 2.4), CLOTH.red, LINE, 1);
+        } }
+    }
+  },
+  643: {
+    name: "불곰", fur: ["#8f6249", "#6b4533", "#482c21"], edge: "#2c1a15", sway: 1, toes: true,
+    tail(k) { k.fill(oval(28, 48, 3.4, 3.2), this.fur, this.edge, 1); },
+    head(k, up, kind) {
+      k.both(oval(3.5, 3, 5, 5), this.fur, this.edge).print((x, y) => oval(3.8, 3.6, 2.6, 2.6)(x < 15.5 ? x : 31 - x, y) ? "#b98a6a" : null);
+      k.fill(oval(15.5, 13, 15.2, 11), this.fur, this.edge).print((x, y) => oval(15.5, 18.5, 7.2, 5)(x, y) ? ["#ecc9a0", "#d9ac7e", "#b18457"] : null);
+      k.both(limb(.8, .8, [7.5, 6.6], [10.5, 6]), [this.edge, this.edge, this.edge], null, 1);
+      k.rows(3, 16, ["##", "##"], { "#": "#c9785f" }).rows(27, 16, ["##", "##"], { "#": "#c9785f" });
+      mouthOf(k, 19, this.edge).rows(12, 15, [".######.", "########", ".######.", "..####.."], { "#": "#21140f" }).rows(14, 15, ["##"], { "#": "#7d6a62" });
+      if (kind === "cold") { // 귀를 덮는 털모자 우샨카
+        const fur = ["#c9c2b8", "#a19a90", "#77706a"], curl = (x, y) => (x * 5 + y * 3) % 7 === 0 ? fur[2] : null;
+        k.both(poly([-2, 2], [4, 1], [4.5, 20], [2, 23], [-2.5, 20]), fur, LINE).print(curl);
+        k.fill((x, y) => oval(15.5, 4, 14.5, 12)(x, y) && y < 2, CLOTH.brown, LINE);
+        k.fill(poly([1, -3], [30, -3], [31.5, 1], [30, 6], [1, 6], [-.5, 1]), fur, LINE).print(curl);
+      }
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.grey, { r: 5.3 }); feetOf(k, CLOTH.grey, { rx: 6.2 }).print((x, y) => y > 60 ? CLOTH.black : null); },
+        body(k, who) { // 양털을 댄 겉옷과 목도리
+          torsoOf(k, CLOTH.brown, { hem: 52, flare: 1.6 }); k.fill(poly([14, 26], [17.5, 26], [17.5, 52], [14, 52]), CLOTH.wool, LINE, 1); for (const y of [34, 40, 46]) k.rows(12, y, ["##"], { "#": CLOTH.oil[2] });
+          k.both(poly([5.5, 41], [11, 41], [11, 46], [5.5, 46]), CLOTH.brown, CLOTH.brown[2], 1); k.fill(poly([2.6, 49.5], [28.4, 49.5], [28.8, 53.5], [2.2, 53.5]), CLOTH.wool, LINE, 1);
+          armsOf(k, who, CLOTH.brown, { cut: .85, r: 4.3, wide: .3 }); k.both(oval(3, 39.5, 4.6, 2.3), CLOTH.wool, LINE, 1); scarfOf(k, CLOTH.red, (x, y) => y > 33 && y % 3 === 0 ? CLOTH.cream : null);
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.night, { r: 5.1 }); feetOf(k, CLOTH.black, { rx: 6 }); k.both(poly([4, 51], [15, 51], [14.5, 58], [4.5, 58]), CLOTH.black, LINE); },
+        body(k, who) { // 자수를 놓은 전통 셔츠 코소보로트카
+          torsoOf(k, CLOTH.red, { hem: 48, flare: .6 }); const stitch = (x, y) => (x + y) % 3 === 0 ? CLOTH.gold[1] : CLOTH.cream[1];
+          k.fill(poly([18, 24], [22, 24], [22, 37], [18, 37]), CLOTH.cream, null, 1).print(stitch);
+          k.fill(poly([3, 45.5], [28, 45.5], [28.2, 48.5], [2.8, 48.5]), CLOTH.cream, LINE, 1).print(stitch);
+          k.fill(poly([3.4, 39.5], [27.6, 39.5], [27.6, 42], [3.4, 42]), CLOTH.gold, LINE, 1).fill(limb(1, 1.3, [9, 42], [8, 49]), CLOTH.gold, LINE, 1);
+          armsOf(k, who, CLOTH.red, { cut: .85, r: 3.9, wide: .8 }); k.both(oval(3, 39.5, 4.3, 1.9), CLOTH.cream, LINE, 1).print(stitch);
+          k.fill(poly([8.5, 22], [22.5, 22], [22, 26.5], [9, 26.5]), CLOTH.cream, LINE, 1).print(stitch);
+        } },
+      hot: { legs(k, who) { legsOf(k, who.fur, { edge: who.edge, r: 4.6 }); k.both(poly([4, 43], [15.3, 43], [15, 52], [3.8, 52]), CLOTH.indigo, LINE); feetOf(k, who.fur, { edge: who.edge, rx: 6 }); k.rows(5, 60, ["#.#.#"], { "#": "#d9b28e" }).rows(22, 60, ["#.#.#"], { "#": "#d9b28e" }); },
+        body(k, who) { // 붉은 자수의 반소매 아마포 셔츠
+          torsoOf(k, CLOTH.cream, { hem: 46 }); const stitch = (x, y) => (x + y) % 2 === 0 ? CLOTH.red[1] : null;
+          k.fill(poly([13.5, 25], [17.8, 25], [17.8, 36], [13.5, 36]), CLOTH.cream, null, 1).print(stitch); k.fill(poly([3.6, 42], [27.6, 42], [27.6, 44.5], [3.6, 44.5]), CLOTH.cream, null, 1).print(stitch);
+          armsOf(k, who, CLOTH.cream, { cut: .5, r: 4.1, wide: .4 }); k.fill(oval(15.5, 23.5, 7.4, 2.6), CLOTH.red, LINE, 1);
+        } }
+    }
+  },
+  356: {
+    name: "공작", fur: ["#5fa4ec", "#3574c9", "#234f93"], edge: "#16284f", wing: true, eye: { lid: "#ffffff" },
+    tail(k, s) { // 활짝 편 꼬리 깃털
+      const fan = (x, y) => oval(15.5, 27, 24.5, 34)(x, y) && y < 48 - Math.abs(x - 15.5) * .3;
+      k.fill(fan, ["#6cc28c", "#36946c", "#1f6652"], "#123f3c").print((x, y) => { const a = Math.atan2(50 - y, x - 15.5) * 24; return Math.abs(a - Math.round(a / 5) * 5) < .7 ? "#8fd39a" : null; });
+      for (const [ring, count, shift] of [[.85, 11, 0], [.6, 6, 0]]) for (let i = 0; i < count; i++) {
+        const a = Math.PI * (.06 + .88 * i / (count - 1)), x = 15.5 + Math.cos(a) * 24.5 * ring, y = 28 - Math.sin(a) * 33 * ring + (i % 2 ? s * .4 : 0);
+        k.fill(oval(x, y, 3.1, 3.3), ["#f6d565", "#dba63a", "#b07a22"], null, 1).fill(oval(x, y + .3, 2, 2.2), ["#4fc4c9", "#2c9aa8", "#1f7486"], null, 1).fill(oval(x, y + .8, 1.2, 1.3), ["#26357c", "#26357c", "#1a2458"], null, 1);
+      }
+    },
+    head(k) {
+      for (const [x, y] of [[8, -6], [12, -9], [16, -10], [20, -9], [24, -6]]) k.fill(limb(.6, .6, [15.5, 4], [x, y]), [this.edge, this.edge, this.edge], null, 1).fill(oval(x, y, 2, 2), ["#7fe0d8", "#39b3b8", "#1f7f90"], this.edge, 1); // 왕관 같은 깃
+      k.fill(oval(15.5, 13, 13, 10.6), this.fur, this.edge).print((x, y) => { const a = x < 15.5 ? x : 31 - x; return oval(9.5, 8.3, 4.6, 1.6)(a, y) || oval(9.3, 16.4, 4.6, 1.5)(a, y) ? "#f7fbff" : null; });
+      k.rows(5, 18, ["##", "##"], { "#": "#f09aa8" }).rows(25, 18, ["##", "##"], { "#": "#f09aa8" });
+      k.fill(poly([11.8, 15.5], [19.5, 15.5], [17.6, 19], [15.6, 21.8], [13.6, 19]), ["#f7e6c0", "#dcc08a", "#a98a58"], "#4e3d2a", 1).rows(13, 17, ["#....#"], { "#": "#7d6542" });
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.cream, { r: 4.4 }); feetOf(k, CLOTH.crimson).print((x, y) => (x + y) % 3 === 0 ? CLOTH.gold : null); },
+        body(k, who, up) { // 금실 자수의 셰르와니와 캐시미어 숄
+          torsoOf(k, CLOTH.crimson, { hem: 54, flare: 1.2 }).print((x, y) => x % 6 === 3 && y % 6 === 2 ? CLOTH.gold[1] : null); k.fill(poly([14, 24], [17.4, 24], [17.4, 54], [14, 54]), CLOTH.gold, null, 1).print((x, y) => y % 4 === 0 ? CLOTH.crimson : null);
+          armsOf(k, who, CLOTH.crimson, { cut: .6, r: 3.6, up });
+          k.fill(poly([18, 23], [26.5, 23], [28, 47], [21, 47]), CLOTH.wool, LINE).print((x, y) => y > 41 ? (x + y) % 2 ? CLOTH.red : CLOTH.gold : (x + y * 2) % 9 === 0 ? CLOTH.red[1] : null); k.fill(oval(15.5, 25, 10.5, 3.4), CLOTH.wool, LINE, 1).print((x, y) => (x + y * 2) % 7 === 0 ? CLOTH.red[1] : null);
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.white, { r: 4.4 }); feetOf(k, CLOTH.brown); },
+        body(k, who, up) { // 긴 쿠르타 위에 조끼
+          torsoOf(k, CLOTH.cream, { hem: 52, flare: .8 }); k.rows(15, 46, ["#", "#", "#", "#", "#", "#"], { "#": CLOTH.cream[2] });
+          armsOf(k, who, CLOTH.cream, { cut: .6, r: 3.5, up });
+          k.fill(poly([8, 22], [23, 22], [25.6, 27], [26, 43], [5, 43], [5.4, 27]), ["#f0a550", "#d9822f", "#a55d1e"], LINE); for (let y = 27; y < 43; y++) k.dot(16, y, "#8a4a18"); for (const y of [30, 34, 38]) k.dot(15, y, "#fff0b8"); k.rows(20, 30, ["####"], { "#": "#8a4a18" });
+          k.fill(poly([9.5, 22], [21.5, 22], [21, 26], [10, 26]), ["#f0a550", "#d9822f", "#a55d1e"], LINE, 1);
+        } },
+      hot: { legs(k, who) { legsOf(k, CLOTH.white, { r: 4.2, to: 54 }); k.fill(poly([4, 43], [27, 43], [28, 54], [18, 55.5], [15.5, 51], [13, 55.5], [3, 54]), CLOTH.white, LINE).print((x, y) => (x + y * 2) % 8 === 0 ? CLOTH.white[2] : y > 52 ? CLOTH.gold[1] : null); feetOf(k, CLOTH.straw, { edge: "#5b432a" }); },
+        body(k, who, up) { // 얇은 면 쿠르타
+          const mint = ["#d6f0e0", "#b2dcc6", "#83b59c"];
+          torsoOf(k, mint, { hem: 47 }).print((x, y) => x % 5 === 2 && y % 5 === 1 ? "#ffffff" : null); k.fill(poly([13.5, 24], [17.8, 24], [17.8, 36], [13.5, 36]), CLOTH.white, mint[2], 1); for (const y of [28, 32]) k.dot(15, y, CLOTH.gold[2]);
+          armsOf(k, who, mint, { cut: .5, r: 3.6, up }); k.fill(oval(15.5, 23.6, 7.2, 2.3), CLOTH.white, LINE, 1);
+        } }
+    }
+  },
+  "076": {
+    name: "큰부리새", fur: ["#50525f", "#363844", "#23242e"], edge: "#15161d", wing: true,
+    tail(k, s) { k.fill(poly([20, 46], [30 + s, 55], [33 + s, 62], [26 + s, 61], [20, 57]), this.fur, this.edge).print((x, y) => y > 52 && y < 55 ? "#d94a3c" : null); },
+    head(k, up) {
+      k.fill(oval(15.5, 12.5, 13.6, 11), this.fur, this.edge).print((x, y) => { const a = x < 15.5 ? x : 31 - x; return oval(9.5, 12, 5, 5.4)(a, y) ? oval(9.5, 11.6, 4, 4.6)(a, y) ? ["#ffffff", "#fff6e2", "#f0dfc0"] : "#4aa3e0" : oval(15.5, 20, 9.5, 6)(x, y) ? ["#ffffff", "#fff4cf", "#ecd398"] : null; });
+      k.rows(14, 0, [".##.", "####"], { "#": "#6b6d7c" });
+      const lift = up ? 3 : 0; // 크고 알록달록한 부리
+      k.fill(limb(4.7, 3.4, [14.5, 19.5], [23, 18.5 - lift], [33, 22 - lift * 2]), ["#ffc14d", "#f5922b", "#cf6418"], "#4a2312").print((x, y) => x > 31 ? ["#3a3038", "#2a222a", "#1a1419"] : y < 17 - lift * .6 && x < 30 ? "#ffdf7a" : x < 12 ? "#2a222a" : null);
+      k.fill(limb(.5, .5, [13, 20.5], [23, 20 - lift], [31, 23 - lift * 2]), ["#8f3d12", "#8f3d12", "#8f3d12"], null, 1);
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.denim, { r: 4.5 }); feetOf(k, CLOTH.oil, { rx: 6 }); },
+        body(k, who, up) { // 남쪽 고원에서 두르는 모직 판초
+          armsOf(k, who, null, { up }); k.fill(poly([9, 22], [22, 22], [31, 41], [26, 45], [15.5, 49], [5, 45], [0, 41]), CLOTH.teal, LINE).print((x, y) => { const v = Math.round(y + Math.abs(x - 15.5) * -.25); return v === 38 || v === 42 ? CLOTH.gold : v === 40 ? CLOTH.red : v === 32 ? CLOTH.cream : null; });
+          k.fill(oval(15.5, 25, 9.5, 3), CLOTH.cream, LINE, 1);
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.night, { r: 4.5 }).print(x => x === 7 || x === 24 ? "#ffd84d" : null); feetOf(k, CLOTH.white).print((x, y) => y > 60 ? "#3f9a5a" : null); },
+        body(k, who, up) { // 초록과 노랑의 운동복
+          const leaf = ["#58b574", "#35905a", "#226640"];
+          torsoOf(k, leaf, { hem: 46 }); k.fill(poly([4, 30], [27, 30], [27.3, 34.500], [3.8, 34.500]), ["#ffe47a", "#f7c93b", "#cf9a1e"], null, 1); for (let y = 25; y < 46; y++) k.dot(16, y, "#ffffff");
+          k.fill(poly([3.5, 43.5], [27.6, 43.5], [27.6, 46.5], [3.4, 46.5]), leaf, LINE, 1); armsOf(k, who, leaf, { cut: .6, r: 3.7, up });
+          k.fill(poly([9, 22], [22, 22], [21.5, 27], [9.5, 27]), leaf, LINE, 1);
+        } },
+      hot: { legs(k, who) { legsOf(k, ["#8d93a5", "#6d7386", "#4d5263"], { edge: who.edge, r: 3 }); k.both(poly([4.6, 43], [15.3, 43], [14.8, 51], [4.4, 51]), CLOTH.navy, LINE); k.both(poly([6.4, 54], [13, 54], [13, 58], [6.4, 58]), CLOTH.white, LINE, 1); feetOf(k, CLOTH.black); },
+        body(k, who, up) { // 노란 축구 셔츠
+          const sun = ["#ffee8a", "#fbd23c", "#d3a01e"];
+          torsoOf(k, sun, { hem: 46 }); k.rows(12, 32, ["..##..", ".###..", "..##..", "..##..", "..##..", ".####."], { "#": "#2f8a55" });
+          armsOf(k, who, sun, { cut: .5, r: 3.8, up }); k.fill(poly([9, 22], [22, 22], [15.5, 28.5]), ["#58b574", "#35905a", "#226640"], LINE, 1);
+        } }
+    }
+  },
+  250: {
+    name: "수탉", fur: ["#fbc678", "#e39a48", "#ad692b"], edge: "#4b2a18", wing: true,
+    tail(k, s) { for (const [x, y, end, tones] of [[45, 46, 58, CLOTH.teal], [42, 36, 49, CLOTH.navy], [36, 27, 38, CLOTH.teal]]) { const curve = Array.from({ length: 9 }, (_, i) => { const u = i / 8, v = 1 - u; return [v * v * 23 + 2 * v * u * (x - 7 + s) + u * u * (x + s), v * v * 49 + 2 * v * u * (y - 24) + u * u * end]; }); k.fill(limb(4, 2.2, ...curve), tones, "#14252c"); } },
+    head(k, up, kind) {
+      const red = ["#f4695c", "#d83f3b", "#9c2729"];
+      k.fill((x, y) => oval(13, -1, 3.6, 5.5)(x, y) || oval(18.5, -2, 3.6, 6.5)(x, y) || oval(24, 0, 3.4, 5.5)(x, y), red, "#5c1a1c"); // 볏
+      k.fill((x, y) => oval(15.5, 12.5, 12.8, 10.4)(x, y) || y > 16 && y < 26 - (x % 4 < 2 ? 1.5 : 0) && Math.abs(x - 15.5) < 11, this.fur, this.edge).print((x, y) => y > 19 && (x + y * 2) % 5 === 0 ? this.fur[2] : null);
+      k.both(oval(6.5, 17.5, 2.2, 1.6), ["#f58f6c", "#f07f60", "#e06b50"], null, 1);
+      k.both(oval(13.4, 22.5, 2.3, 3.6), red, "#5c1a1c", 1);
+      k.fill(poly([11.3, 15], [19.8, 15], [17.8, 18.8], [15.6, 21.5], [13.4, 18.8]), ["#ffe07a", "#f6bb3a", "#c98a22"], "#6b4217", 1).rows(13, 16, ["#....#"], { "#": "#9a6420" });
+      if (kind !== "hot") { const felt = kind === "cold" ? CLOTH.navy : CLOTH.crimson; k.fill((x, y) => oval(8, .2, 11.5, 5.4)(x + (y + 1) * .4, y), felt, LINE); k.fill(limb(.9, .7, [8, -5], [7, -8]), felt, LINE, 1); k.fill(poly([3, 3], [18.5, 1.5], [19, 4], [3.5, 5.5]), felt, LINE, 1); } // 볏 옆으로 비스듬히 쓴 베레모
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.black, { r: 4.2 }); feetOf(k, CLOTH.brown); },
+        body(k, who, up) { // 낙타색 모직 코트와 목도리
+          torsoOf(k, CLOTH.khaki, { hem: 53, flare: 1.2 }); for (let y = 32; y < 53; y++) k.dot(16, y, CLOTH.khaki[2]); for (const y of [36, 42]) k.rows(12, y, ["##...##"], { "#": CLOTH.oil[1] });
+          k.both(poly([5.5, 43], [11.5, 43], [11.5, 45.5], [5.5, 45.5]), CLOTH.khaki, CLOTH.khaki[2], 1); armsOf(k, who, CLOTH.khaki, { cut: .6, r: 3.9, up });
+          k.both(poly([8, 23], [13.5, 25], [15, 35], [7.5, 30]), CLOTH.khaki, LINE, 1); scarfOf(k, CLOTH.red);
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.navy, { r: 4.4 }); feetOf(k, CLOTH.white).print((x, y) => y > 60 ? CLOTH.red : null); },
+        body(k, who, up) { // 줄무늬 마린 셔츠
+          const stripe = (x, y) => y % 4 < 2 && y > 26 ? CLOTH.navy : null;
+          torsoOf(k, CLOTH.white, { hem: 46 }).print(stripe); armsOf(k, who, CLOTH.white, { cut: .6, r: 3.6, up }).print(stripe);
+          k.fill(poly([7, 24], [24, 24], [17, 30], [14, 30]), CLOTH.red, LINE, 1).fill(poly([14, 29], [17.5, 29], [20, 35], [15.5, 33], [12, 35]), CLOTH.red, LINE, 1);
+        } },
+      hot: { legs(k, who) { legsOf(k, ["#ffd566", "#eeb137", "#bd8122"], { edge: who.edge, r: 2.6 }); k.both(poly([4.6, 43], [15.3, 43], [14.8, 51], [4.4, 51]), CLOTH.cream, LINE); feetOf(k, CLOTH.navy).print((x, y) => y > 60 ? CLOTH.straw : null); },
+        body(k, who, up) { // 하늘색 반소매 셔츠
+          const sky = ["#d3e8fa", "#a9cdec", "#7ba3c6"];
+          torsoOf(k, sky, { hem: 46 }); for (let y = 27; y < 46; y++) k.dot(16, y, sky[2]); for (const y of [31, 36, 41]) k.dot(15, y, "#ffffff");
+          armsOf(k, who, sky, { cut: .5, r: 3.8, up }); k.both(poly([8, 22], [14.5, 22], [15, 28.5], [8.5, 28]), CLOTH.white, LINE, 1);
+        } }
+    }
+  },
+  826: {
+    name: "사자", fur: ["#fcd489", "#eab35a", "#b98236"], edge: "#54301a",
+    tail(k, s) { k.fill(limb(2, 1.8, [25, 52], [33, 54], [38, 48], [37 + s, 39]), this.fur, this.edge).fill(oval(37.5 + s, 35, 3.6, 4.6), ["#b06a35", "#8a4a25", "#5f3019"], this.edge, 1); },
+    head(k, up, kind) {
+      const mane = ["#c67a3c", "#9c5629", "#6b381c"];
+      k.fill((x, y) => { const a = Math.atan2(y - 12, x - 15.5); return Math.hypot((x - 15.5) / 19, (y - 12) / 16.2) < .93 + .07 * Math.cos(a * 13); }, mane, "#3f1f12").print((x, y) => { const a = Math.atan2(y - 12, x - 15.5) * 13 / Math.PI; return Math.abs(a % 2) < .28 ? mane[2] : null; });
+      k.both(oval(4.6, 2.5, 3.7, 3.7), this.fur, this.edge).print((x, y) => oval(4.9, 3, 1.9, 1.9)(x < 15.5 ? x : 31 - x, y) ? "#e9a58a" : null);
+      k.fill(oval(15.5, 13, 12.6, 9.8), this.fur, this.edge).print((x, y) => oval(12, 18.6, 4.6, 3.4)(x < 15.5 ? x : 31 - x, y) ? ["#fffaf0", "#fbeed6", "#dcc7a0"] : null);
+      k.rows(4, 16, ["##", "##"], { "#": "#f2957a" }).rows(26, 16, ["##", "##"], { "#": "#f2957a" });
+      mouthOf(k, 18, this.edge).rows(13, 15, ["######", ".####.", "..##.."], { "#": "#9c4a3c" });
+      if (kind === "cold") { k.fill(poly([3, 2], [4, -5], [13, -8.5], [25, -6], [28.5, 2]), CLOTH.grey, LINE).print((x, y) => (x % 4 === 0) !== (y % 4 === 0) ? CLOTH.grey[2] : null); k.fill(poly([3, 1], [28.5, 1], [26, 5.4], [5.5, 5.4]), CLOTH.grey, LINE, 1); } // 납작한 헌팅캡
+    },
+    wear: {
+      cold: { legs(k) { legsOf(k, CLOTH.night, { r: 4.5 }); feetOf(k, CLOTH.brown); },
+        body(k, who) { // 더플코트와 체크 목도리
+          torsoOf(k, CLOTH.navy, { hem: 52, flare: 1.2 }); for (let y = 30; y < 52; y++) k.dot(16, y, CLOTH.navy[2]); for (const y of [37, 42, 47]) k.rows(12, y, ["########"], { "#": CLOTH.straw[1] }).rows(14, y + 1, ["####"], { "#": CLOTH.oil[1] });
+          armsOf(k, who, CLOTH.navy, { cut: .9, r: 4 }); scarfOf(k, CLOTH.red, plaid(CLOTH.red, CLOTH.moss, CLOTH.cream, 5));
+        } },
+      mild: { legs(k) { legsOf(k, CLOTH.night, { r: 4.3 }); feetOf(k, CLOTH.black); },
+        body(k, who) { // 허리띠를 묶은 트렌치코트
+          torsoOf(k, CLOTH.khaki, { hem: 54, flare: 1.8 }); for (let y = 30; y < 54; y++) k.dot(18, y, CLOTH.khaki[2]); for (const y of [32, 37, 47]) k.rows(11, y, ["##.....##"], { "#": CLOTH.oil[1] });
+          k.fill(poly([3, 41], [28, 41], [28, 44.5], [3, 44.5]), CLOTH.khaki, LINE, 1); k.fill(poly([13, 40.5], [18, 40.5], [18, 45], [13, 45]), CLOTH.oil, LINE, 1);
+          armsOf(k, who, CLOTH.khaki, { cut: .9, r: 3.9, wide: .3 }); k.both(poly([0, 37.5], [6, 37.5], [6, 39], [0, 39]), CLOTH.oil, null, 1);
+          k.fill(poly([11, 22], [20, 22], [15.5, 30]), CLOTH.white, null, 1).fill(poly([14.5, 24], [17, 24], [17, 30], [15.5, 32]), CLOTH.navy, null, 1); k.both(poly([7.5, 22], [12, 22], [15, 33], [6, 30]), CLOTH.khaki, LINE, 1);
+        } },
+      hot: { legs(k, who) { legsOf(k, who.fur, { edge: who.edge, r: 3.9 }); k.both(poly([4.6, 43], [15.3, 43], [14.8, 51], [4.4, 51]), CLOTH.navy, LINE); k.both(poly([5.8, 53.500], [13.600, 53.500], [13.600, 58], [5.8, 58]), CLOTH.red, LINE, 1); feetOf(k, CLOTH.black); },
+        body(k, who) { // 흰 축구 셔츠
+          torsoOf(k, CLOTH.white, { hem: 46 }); k.rows(13, 32, [".###.", "#...#", ".###.", "#...#", ".###."], { "#": CLOTH.navy[1] });
+          armsOf(k, who, CLOTH.white, { cut: .5, r: 3.8 }); k.fill(poly([9, 22], [22, 22], [15.5, 28]), CLOTH.red, LINE, 1);
+        } }
+    }
+  },
   392: {
     name: "시바견", fur: ["#f8bf80", "#e79c55", "#c4763a"], paw: ["#fffaf0", "#f6e8d2", "#d5bd9c"], edge: "#4a2716",
     tail(k, s) { k.fill(limb(3.6, 3, [25, 51], [32, 49], [36 + s, 43], [34 + s, 37], [29 + s, 38], [30 + s, 42]), this.fur, this.edge).print((x, y) => x > 27 + s && x < 33 + s && y > 38 && y < 45 ? this.paw : null); },
@@ -3743,7 +4176,7 @@ function flagSpot() { // 깃발의 왼쪽 위 자리. 한국이 뒤편에 있거
 }
 // 동물 친구가 사는 나라에 찍는 발자국. 나라 한가운데쯤에 놓고, 일본은 태극기와 겹치지 않게 조금 아래에 둡니다.
 const PAW = ["..#.#..", "#.#.#.#", "#.....#", "..###..", ".#####.", ".##.##."];
-const PAW_AT = { 156: [33, 103], 392: [34, 138], 764: [15.5, 101], 818: [27, 30], 840: [40, -98], "036": [-25, 134] };
+const PAW_AT = { 156: [33, 103], 392: [34, 138], 764: [15.5, 101], 818: [27, 30], 840: [40, -98], "036": [-25, 134], 124: [57, -106], 643: [62, 96], 356: [22, 79], "076": [-10, -53], 250: [45, 2.5], 826: [55.5, -3] };
 const pawInks = { edge: ink32("#4a2716"), fill: ink32("#fff1cf"), glow: ink32("#ffd84d") };
 const hasFriend = country => country.code === "410" || Boolean(FOLK[country.code]);
 const friendOf = country => country.code === "410" ? "호랑이" : FOLK[country.code]?.name || "";
