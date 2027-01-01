@@ -85,6 +85,16 @@
   #temp { display: block; overflow: hidden; padding: 0; border: 0; background: none; color: transparent; font-size: 12px; user-select: none; -webkit-tap-highlight-color: transparent; }
   #sign { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #4a2f20; font-family: Galmuri11Bold, "Malgun Gothic", sans-serif; line-height: 1.2; text-align: center; white-space: nowrap; pointer-events: none; }
   #sign[hidden] { display: none; }
+  /* ---------- 인사 말풍선: 점으로 된 테두리는 그림자 네 개로 그립니다 ---------- */
+  #hello { position: absolute; z-index: 1; top: 0; left: 0; padding: 5px 10px 6px; background: #fffaf0; box-shadow: 0 -3px #14243a, 0 3px #14243a, -3px 0 #14243a, 3px 0 #14243a; color: #14243a; text-align: center; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .5s, transform .5s, visibility .5s; }
+  #hello.on { opacity: 1; visibility: visible; transform: none; transition-duration: .15s; }
+  #hello b { display: block; font: 400 24px/28px Galmuri11Bold, Galmuri11, "Malgun Gothic", sans-serif; }
+  #hello b.plain { font-family: Galmuri11, sans-serif; }
+  #hello b.art { font-size: 0; line-height: 0; padding: 2px 0 5px; }
+  #hello canvas { image-rendering: pixelated; }
+  #hello small { display: block; color: #a5482f; font: 15px/18px Galmuri14, "Malgun Gothic", sans-serif; }
+  #hello small:empty { display: none; }
+  #hello-tail { position: absolute; top: 100%; width: 21px; height: 18px; }
   #tiger { position: absolute; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
   #icon { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   /* ---------- 시간별 날씨: 옆으로 밀면 온도가 작아지며 올라가고 그 아래에 나옵니다 ---------- */
@@ -304,6 +314,7 @@
   </section>
   <canvas id="digits" aria-hidden="true" hidden></canvas>
   <ul id="hours" aria-label="오늘의 시간별 날씨"></ul>
+  <div id="hello" role="status"></div>
 
   <div class="bar">
     <div class="menu" id="menu">
@@ -366,6 +377,7 @@
     <dd><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Made with Natural Earth</a> · <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">world-atlas</a> © Michael Bostock (ISC)</dd>
     <dt>글꼴</dt>
     <dd><a href="https://github.com/quiple/galmuri" target="_blank" rel="noopener">갈무리</a> © Lee Minseo · <a href="https://openfontlicense.org/" target="_blank" rel="noopener">SIL OFL 1.1</a></dd>
+    <dd>태국어, 힌디어, 아랍어 인사말은 <a href="https://github.com/notofonts" target="_blank" rel="noopener">Noto Sans</a>(SIL OFL 1.1)를 점으로 바꿔 그렸어요.</dd>
   </dl>
 </dialog>
 
@@ -469,7 +481,7 @@ async function showPlace(place, refreshing = false) {
   $("place").textContent = place.title;
   scene.dataset.place = place.world ? "world" : "korea";
 
-  if (!refreshing) { Object.assign(pixels, { act: null, feel: null }); hours.list = []; closeHours(true); }
+  if (!refreshing) { Object.assign(pixels, { act: null, feel: null }); hours.list = []; closeHours(true); hushHello(); }
   updateScene({ province: place.world ? "세계" : provinceOf(place.title), folk: place.world && FOLK[place.world] ? place.world : "" });
   $("notice").hidden = true;
   if (!refreshing) {
@@ -3073,7 +3085,7 @@ function drawTiger(c, breathe) {
 
 const taps = []; // 짧은 시간에 여러 번 누르면 째려보며 짜증을 냅니다.
 $("tiger").addEventListener("click", () => {
-  if (pixels.province === "세계") { startTiger(false); return; }
+  if (pixels.province === "세계") { startTiger(false); sayHello(pixels.folk); return; }
   const now = performance.now(), kind = pixels.act && pixels.act.queue[0];
   pixels.petted = true;
   try { localStorage.setItem("petted", "1"); } catch {}
@@ -3084,8 +3096,63 @@ $("tiger").addEventListener("click", () => {
   if (taps.length >= 5 && !pixels.still && (!kind || kind === "happy" || kind === "wink")) {
     taps.length = 0;
     pixels.act = { queue: ["glare", "huff"], start: now, hits: 0, done: [0, 0], swings: 4 };
-  } else startTiger(false);
+    hushHello();
+  } else {
+    startTiger(false);
+    if (!pixels.act || ["happy", "wink"].includes(pixels.act.queue[0])) sayHello("410"); // 눈을 털 때는 터는 데 집중합니다.
+  }
 });
+
+// ===== 그 나라 말로 인사하기 =====
+// [인사말, 한글 발음, 언어]. 도트 글꼴에 없는 태국어, 힌디어, 아랍어는 네 번째 칸에 그림으로 넣었습니다. "너비 줄 줄 …"이고 한 줄은 점을 2진수로 읽어 36진수로 줄인 것입니다.
+const HELLOS = {
+  410: ["안녕!", "", "ko"], 392: ["こんにちは!", "곤니치와!", "ja"], 156: ["你好!", "니하오!", "zh"],
+  764: ["สวัสดี!", "사왓디!", "th", "45 1q5h1wg 1yh51ib yyl0hz 3 67ttmbcsj 66ydkanz7 cawd43qb 65f09jvn 33dqh7gmb cg4cs7yzn b30h145b4 9iw1drylf bva11ai1z 60t9nl6g3"],
+  356: ["नमस्ते!", "나마스테!", "hi", "42 2yo 1ds ao av 1k4fnc6p3 1k4fnc6p3 s064w5j s064w5j rz5adsjr s08ot5mu pcjoq8jk shxumdc rmuub47 rmuoiiv"],
+  682: ["السلام عليكم", "앗살라무 알라이쿰", "ar", "82 flf4djnamg94j 3110h293e3f1gz derdvt2wqdvub7 pycr34hwzkvygj o82dfgeovh7nlf 2km6gtgwe05gd1df 5dyf1tkahg9pfjn7 9tt8g0ajpu2plz5f kt36si7tj6uzagqb lvgb2h3k7zxi0uer hrs4d1jgonrgeb4z gel8auu764fnpj40 gel8auu764fnpj40 gelby8w3mv7wp7uo j50tvi0dchd8nabk j50ronz8d569nsao 5gv2rma2e1h7widc"],
+  818: ["أهلاً!", "아흘란!", "ar", "30 2 8qn7q 18y6c 8qn7r 4 fjn3eo fjn3ev fymhhj g14g77 fsdtkz fo0l8j fltwoz fltwpv 17p0z 4ks2gj g36twz g2ss83"],
+  643: ["Привет!", "프리벳!", "ru"], 840: ["Hi!", "하이!", "en"], 124: ["Hello! Bonjour!", "헬로! 봉주르!", "en"], 826: ["Hello!", "헬로!", "en"], "036": ["G’day!", "그다이!", "en"],
+  250: ["Bonjour\u00a0!", "봉주르!", "fr"], 276: ["Hallo!", "할로!", "de"], 724: ["¡Hola!", "올라!", "es"], 484: ["¡Qué onda!", "케 온다!", "es"], "032": ["¡Hola, che!", "올라, 체!", "es"],
+  "076": ["Olá!", "올라!", "pt"], 710: ["Sawubona!", "사우보나!", "zu"]
+};
+function helloArt(packed) {
+  const [wide, ...rows] = packed.split(" "), art = document.createElement("canvas"), c = art.getContext("2d");
+  art.width = wide; art.height = rows.length; c.fillStyle = "#14243a";
+  rows.forEach((row, y) => [...[...row].reduce((sum, n) => sum * 36n + BigInt(parseInt(n, 36)), 0n).toString(2).padStart(wide, "0")].forEach((on, x) => { if (on === "1") c.fillRect(x, y, 1, 1); }));
+  Object.assign(art.style, { width: wide * 2 + "px", height: rows.length * 2 + "px" });
+  art.setAttribute("aria-hidden", "true");
+  return art;
+}
+const helloTail = (() => { // 왼쪽 아래를 가리키는 꼬리
+  const tail = document.createElement("canvas"), c = tail.getContext("2d");
+  tail.id = "hello-tail"; tail.width = 7; tail.height = 6; tail.setAttribute("aria-hidden", "true");
+  ["#ooooo#", "#oooo#.", "#ooo#..", "#oo#...", "#o#....", "##....."].forEach((row, y) => [...row].forEach((ink, x) => { if (ink !== ".") { c.fillStyle = ink === "#" ? "#14243a" : "#fffaf0"; c.fillRect(x, y, 1, 1); } }));
+  return tail;
+})();
+function sayHello(code) {
+  if (!HELLOS[code]) return;
+  const [text, sound, lang, packed] = HELLOS[code], box = $("hello"), word = document.createElement("b"), small = document.createElement("small");
+  word.lang = lang; word.textContent = text; small.textContent = sound;
+  word.className = packed ? "art" : ["ja", "zh", "ru"].includes(lang) ? "plain" : "";
+  if (packed) word.append(helloArt(packed));
+  box.replaceChildren(word, small, helloTail);
+  const { size, left, top } = pixels, width = window.innerWidth, wide = box.offsetWidth, high = box.offsetHeight + 18;
+  const side = code === "410" ? -1 : 1, middle = (left + 16) * size, reach = (side < 0 ? 19 : 25) * size, floor = at => 6 + (hours.open ? hours.top + (hours.rows + pixels.edges[Math.max(0, Math.min(pixels.edges.length - 1, Math.round((at + (side > 0 ? wide : 0)) / size)))] - pixels.horizon) * size : $("feels").getBoundingClientRect().bottom); // 체감온도나 펼친 시간 띠의 아래 // 호랑이는 오른쪽에서 꼬리와 우산을 쓰므로 왼쪽에 띄웁니다.
+  let x, y;
+  if ((side > 0 ? width - middle : middle) - reach - 10 >= wide) { x = side > 0 ? middle + reach : middle - reach - wide; y = Math.max((top + 15) * size - high, floor(x)); } // 자리가 넉넉하면 얼굴 옆
+  else { // 좁으면 머리 위. 모자나 뿔이 있으면 그만큼 올리되 체감온도와 눈은 가리지 않습니다.
+    x = Math.max(10, Math.min(width - wide - 10, side > 0 ? middle + 3 * size : middle - 3 * size - wide));
+    const from = Math.floor(x / size) - left + ART_X, tops = code === "410" ? [ART_Y] : headTops(folkPart(code, "head", wearFor(pixels.feel), 0, false)).slice(Math.max(0, from), from + Math.ceil(wide / size)).filter(at => at >= 0);
+    y = (top - ART_Y + Math.min(ART_Y + 4, ...tops)) * size - high;
+    y = Math.min(Math.max(y, floor(x)), (top + 8) * size - high);
+  }
+  Object.assign(box.style, { left: Math.round(x) + "px", top: Math.round(y) + "px" });
+  Object.assign(helloTail.style, { left: Math.round(side > 0 ? Math.max(6, Math.min(wide - 30, middle + 6 * size - x)) : Math.max(6, Math.min(wide - 30, middle - 8 * size - x))) + "px", transform: side < 0 ? "scaleX(-1)" : "" });
+  box.classList.add("on");
+  clearTimeout(sayHello.timer);
+  sayHello.timer = setTimeout(hushHello, 2800);
+}
+function hushHello() { clearTimeout(sayHello.timer); $("hello").classList.remove("on"); }
 
 // 아직 동물이 없는 나라에 서 있을 임시 캐릭터(졸라맨). 동물은 아래 FOLK에 나라 번호로 하나씩 더합니다.
 function drawDoll(c, breathe) {
@@ -4092,6 +4159,7 @@ function panFrame(now) {
   if (!pan.frame) restHours();
 }
 function startPan() {
+  hushHello();
   openHours();
   if (!pan.seen) { pan.seen = true; try { localStorage.setItem("panned", "1"); } catch {} showHint(); }
   if (!pan.frame) { pan.last = performance.now(); pan.frame = requestAnimationFrame(panFrame); }
@@ -4140,7 +4208,7 @@ addEventListener("keydown", event => { // 키보드는 ← → 키로 걷습니�
 addEventListener("keyup", event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") pan.key = 0; });
 addEventListener("blur", () => { pan.key = 0; });
 
-window.addEventListener("resize", buildBackground);
+window.addEventListener("resize", () => { hushHello(); buildBackground(); });
 document.fonts.ready.then(buildBackground); // 도트 글꼴이 늦게 와도 자리를 다시 맞춥니다.
 if (!pixels.still) {
   let beat = 0, last = performance.now();
