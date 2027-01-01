@@ -83,6 +83,8 @@
   .temperature { margin: 14px 0 16px; line-height: 0; }
   /* 숫자와 아이콘은 캔버스에 점으로 그리고, 여기 글자는 누르는 자리와 화면 읽기 프로그램을 위해 둡니다. */
   #temp { display: block; overflow: hidden; padding: 0; border: 0; background: none; color: transparent; font-size: 12px; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #sign { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #4a2f20; font-family: Galmuri11Bold, "Malgun Gothic", sans-serif; line-height: 1.2; text-align: center; white-space: nowrap; pointer-events: none; }
+  #sign[hidden] { display: none; }
   #tiger { position: absolute; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
   #icon { position: absolute; width: 1px; height: 1px; overflow: hidden; }
   /* ---------- 시간별 날씨: 옆으로 밀면 온도가 작아지며 올라가고 그 아래에 나옵니다 ---------- */
@@ -191,6 +193,8 @@
   #globe.over { cursor: pointer; }
   #globe.held { cursor: grabbing; }
   #tag { position: absolute; top: 0; left: 0; padding: 4px 9px; background: #14243a; color: #fff; font-size: 15px; white-space: nowrap; pointer-events: none; }
+  #country-friend { margin-top: 4px; color: #b4472f; word-break: keep-all; }
+  #country-friend:empty { display: none; }
   #globe-hint { position: absolute; left: 0; right: 0; bottom: calc(52px + env(safe-area-inset-bottom)); margin: 0; font-size: 15px; text-align: center; pointer-events: none; transition: opacity 1.6s ease; }
   #globe-hint.gone { opacity: 0; }
   #ticket { position: absolute; left: 50%; bottom: calc(36px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 18px; width: max-content; max-width: calc(100vw - 24px); min-height: 72px; padding: 12px 14px 12px 18px; border-radius: 14px; background: #fff; color: #10293a; transform: translateX(-50%); }
@@ -241,7 +245,7 @@
   #options {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: min-content;
     gap: 8px;
     overflow-y: auto;
@@ -256,10 +260,15 @@
     font-size: 15px;
     font-weight: 400;
     word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   #options button:hover { background: #dbe6ea; }
   #options button[aria-current="true"] { background: #10293a; color: #fff; }
   #options p { grid-column: 1 / -1; margin: 12px 0; }
+  #options h3 { grid-column: 1 / -1; margin: 12px 0 0; font: 15px/1.4 Galmuri14, "Malgun Gothic", sans-serif; }
+  #options h3:first-child { margin-top: 0; }
+  #options small { display: block; margin-top: 2px; color: #b4472f; font: 12px/1.4 Galmuri11, "Malgun Gothic", sans-serif; }
+  #options button[aria-current="true"] small { color: #ffd9a0; }
   @media (max-width: 600px) {
     dialog { margin: auto 0 0; border-radius: 18px 18px 0 0; }
   }
@@ -286,7 +295,7 @@
 <main id="scene" data-sky="night">
   <canvas id="pixels" role="img" aria-label="둥근 잔디밭 위에 롱패딩을 입고 선 아기 호랑이"></canvas>
 
-  <button type="button" id="tiger" aria-label="호랑이"></button>
+  <button type="button" id="tiger" aria-label="호랑이"><span id="sign" hidden><span>동물 친구가</span><span>이사 준비 중이에요</span></span></button>
 
   <section id="weather" class="loading" aria-live="polite">
     <h1 id="place">서울 중구</h1>
@@ -325,8 +334,8 @@
     <button type="button" id="zoom-in" aria-label="가까이 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" id="zoom-out" aria-label="멀리 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
   </div>
-  <p id="globe-hint">지구를 잡고 돌려 보세요</p>
-  <div id="ticket" aria-live="polite" hidden><div><h2 id="country-name"></h2><p id="country-city"></p></div><button type="button" id="go">가기</button></div>
+  <p id="globe-hint">지구를 돌려 발자국을 찾아보세요</p>
+  <div id="ticket" aria-live="polite" hidden><div><h2 id="country-name"></h2><p id="country-city"></p><p id="country-friend"></p></div><button type="button" id="go">가기</button></div>
   <span class="credit"><button type="button" class="open-credits">출처</button></span>
   <span id="tag" aria-hidden="true" hidden></span>
 </section>
@@ -1758,8 +1767,10 @@ function buildBackground() {
   showLabel();
   $("landmark").classList.toggle("long", !!spots);
   showHint();
-  canvas.setAttribute("aria-label", name ? `${name} 앞 잔디밭에 ${tigerWear().name} 차림으로 선 아기 호랑이` : `${spots ? spots + " 앞 " : ""}둥근 잔디밭에 선 ${FOLK[pixels.folk]?.name || "졸라맨"}`);
-  $("tiger").setAttribute("aria-label", name ? "호랑이" : FOLK[pixels.folk]?.name || "졸라맨");
+  canvas.setAttribute("aria-label", name ? `${name} 앞 잔디밭에 ${tigerWear().name} 차림으로 선 아기 호랑이` : `${spots ? spots + " 앞 " : ""}둥근 잔디밭에 선 ${FOLK[pixels.folk]?.name || "이사 준비 중 팻말을 든 졸라맨"}`);
+  $("sign").hidden = Boolean(name || FOLK[pixels.folk]);
+  Object.assign($("sign").style, { left: -21 * size + "px", top: 35 * size + "px", width: 73 * size + "px", height: 20 * size + "px", fontSize: 12 * Math.max(1, Math.floor(size * 73 / 105)) + "px" });
+  $("tiger").setAttribute("aria-label", name ? "호랑이" : FOLK[pixels.folk]?.name || "이사 준비 중 팻말을 든 졸라맨");
   drawFrame();
 }
 
@@ -2709,8 +2720,9 @@ function drawDoll(c, breathe) {
   const [[s1, l1], [s2, l2]] = act ? [[0, 0], [0, 0]] : gaitStep(), look = act ? 0 : Math.round(pan.dir * pan.gait * 2);
   limb([15, 44 + y], [11 + s1 * .5, 52 - hop - l1], [9 + s1, 60 - hop - l1], [6 + s1, 60 - hop - l1]); limb([15, 44 + y], [20 + s2 * .5, 52 - hop - l2], [22 + s2, 60 - hop - l2], [25 + s2, 60 - hop - l2]);
   limb([15, 26 + y], [15, 44 + y]);
-  limb([15, 31 + y], [8, 37 + y], [6 + s2, 44 + y]);
-  limb([15, 31 + y], [mix(22, 24), mix(37, 31) + y], [mix(24, 28 + Math.sin(time / 75) * 3), mix(44, 21) + y]);
+  const hands = [[3, 33 + y], [mix(27, 28 + Math.sin(time / 75) * 3), mix(33, 21) + y]];
+  limb([15, 30 + y], [8, 31 + y], hands[0]);
+  limb([15, 30 + y], [mix(22, 24), 31 + y], hands[1]);
   disc(15, 15 + y, 11.400, (dx, dy) => Math.hypot(dx + 2.500, dy + 2.500) > 12 ? "#d5d3cf" : "#ffffff");
   for (const [px, py] of [...cells.values()]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!cells.has((px + dx) + "," + (py + dy))) cells.set((px + dx) + "," + (py + dy), [px + dx, py + dy, "#22262e"]);
   const face = (px, py) => cells.set((px + look) + "," + (py + y), [px + look, py + y, "#22262e"]);
@@ -2718,6 +2730,11 @@ function drawDoll(c, breathe) {
   for (const x of [10, 19]) { if (act) { face(x - 1, 14); face(x, 13); face(x + 1, 13); face(x + 2, 14); } else for (let k = shut ? 2 : 0; k < (shut ? 3 : 4); k++) { face(x, 12 + k); face(x + 1, 12 + k); } }
   for (const [x, dy] of [[12, 19], [13, 20], [14, 21], [15, 21], [16, 21], [17, 20], [18, 19]]) face(x, dy);
   for (const [px, py, color] of cells.values()) { c.fillStyle = color; c.fillRect(left + px, top + py, 1, 1); }
+  const box = (x, top2, w, h, color) => { c.fillStyle = color; c.fillRect(left + x, top + top2 + y, w, h); };
+  box(-22, 33, 75, 25, "#4a2f20"); box(-23, 34, 77, 23, "#4a2f20"); box(-22, 34, 75, 23, "#c98d55"); box(-21, 35, 73, 21, "#f6e3ba"); box(-21, 55, 73, 1, "#dfc08c"); // 나무 팻말
+  const lift = `translateY(${y * pixels.size}px)`; // 글씨는 또렷하게 보이도록 화면 글씨로 얹고, 팻말과 함께 움직입니다.
+  if ($("sign").style.transform !== lift) $("sign").style.transform = lift;
+  for (const [x, hy] of hands) for (const [grow, color] of [[1, "#22262e"], [0, "#ffffff"]]) { c.fillStyle = color; c.fillRect(left + Math.round(x) - 1 - grow, top + Math.round(hy) - 1, 3 + grow * 2, 3); c.fillRect(left + Math.round(x) - 1, top + Math.round(hy) - 1 - grow, 3, 3 + grow * 2); }
 }
 
 // ===== 나라별 동물 =====
@@ -3724,6 +3741,22 @@ function flagSpot() { // 깃발의 왼쪽 위 자리. 한국이 뒤편에 있거
   const { x, y, front } = toScreen(COUNTRIES[0].lat, COUNTRIES[0].lng);
   return globe.chosen || front < .2 ? null : [Math.floor(x), Math.floor(y) - FLAG.length + 1];
 }
+// 동물 친구가 사는 나라에 찍는 발자국. 나라 한가운데쯤에 놓고, 일본은 태극기와 겹치지 않게 조금 아래에 둡니다.
+const PAW = ["..#.#..", "#.#.#.#", "#.....#", "..###..", ".#####.", ".##.##."];
+const PAW_AT = { 156: [33, 103], 392: [34, 138], 764: [15.5, 101], 818: [27, 30], 840: [40, -98], "036": [-25, 134] };
+const pawInks = { edge: ink32("#4a2716"), fill: ink32("#fff1cf"), glow: ink32("#ffd84d") };
+const hasFriend = country => country.code === "410" || Boolean(FOLK[country.code]);
+const friendOf = country => country.code === "410" ? "호랑이" : FOLK[country.code]?.name || "";
+function pawSpots() { // 지금 보이는 발자국의 왼쪽 위 자리
+  return COUNTRIES.flatMap((country, i) => {
+    if (!FOLK[country.code] || globe.chosen === i + 1) return [];
+    const [lat, lng] = PAW_AT[country.code] || [country.lat, country.lng], { x, y, front } = toScreen(lat, lng), flag = flagSpot();
+    if (front < .25) return [];
+    const left = Math.floor(x) - 3; let top = Math.floor(y) - 3;
+    if (flag && left < flag[0] + 12 && left + 8 > flag[0] && top < flag[1] + 9 && top + 7 > flag[1]) top = flag[1] + 9;
+    return [{ mark: i + 1, left, top }];
+  });
+}
 const PIN = [".###.", "#####", "##o##", "#####", ".###.", "..#..", "..#.."];
 function drawGlobe(now) {
   const { w, h, cx, cy, buffer, space, zoom, chosen, hover, fade } = globe, r = globe.radius * zoom;
@@ -3802,6 +3835,11 @@ function drawGlobe(now) {
       }
     }
   }
+  for (const { mark, left, top } of pawSpots()) {
+    const cells = PAW.flatMap((row, dy) => [...row].flatMap((ink, dx) => ink === "#" ? [[left + dx, top + dy]] : []));
+    for (const [px, py] of cells) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(px + dx, py + dy, pawInks.edge);
+    for (const [px, py] of cells) dot(px, py, mark === hover ? pawInks.glow : pawInks.fill);
+  }
   const flag = flagSpot();
   if (flag) {
     const cells = FLAG.flatMap((row, dy) => [...row].map((ink, dx) => [flag[0] + dx, flag[1] + dy, FLAG_INKS[ink]]));
@@ -3870,6 +3908,8 @@ function chooseCountry(mark) { // 나라를 고르면 그쪽으로 돌아가고 
   globe.chosen = mark; globe.hover = 0;
   $("country-name").textContent = country.name;
   $("country-city").textContent = "도착하는 곳 · " + country.city;
+  const friend = friendOf(country);
+  $("country-friend").textContent = friend ? `${friend}${(friend.charCodeAt(friend.length - 1) - 44032) % 28 ? "이" : "가"} 기다리고 있어요` : "동물 친구가 이사 준비 중이에요 · 날씨는 볼 수 있어요";
   $("go").hidden = false; $("ticket").hidden = false; $("globe-hint").classList.add("gone"); $("tag").hidden = true;
   const wide = Math.sqrt(Math.max(1, country.cells) / 16 * Math.cos(country.lat * HALF));
   const zoom = Math.max(1.100, Math.min(3.600, 13 / wide));
@@ -3880,6 +3920,7 @@ function dropCountry(text) {
   globe.chosen = 0;
   $("ticket").hidden = !text;
   $("go").hidden = true;
+  $("country-friend").textContent = "";
   if (text) { $("country-name").textContent = text; $("country-city").textContent = "다른 나라를 골라 주세요"; }
 }
 
@@ -3888,6 +3929,8 @@ function countryAt(clientX, clientY, slack) {
   const x = clientX / globe.size, y = clientY / globe.size, ground = toGround(x, y);
   const flag = flagSpot();
   if (flag && x >= flag[0] - 1 && x <= flag[0] + 10 && y >= flag[1] - 1 && y <= flag[1] + 7) return 1; // 태극기를 눌러도 한국
+  const paw = pawSpots().find(({ left, top }) => x >= left - 1 && x <= left + 8 && y >= top - 1 && y <= top + 7);
+  if (paw) return paw.mark; // 발자국을 눌러도 그 나라
   let best = 0, close = slack / globe.size;
   COUNTRIES.forEach((country, i) => {
     if (country.cells > 30) return;
@@ -3920,7 +3963,7 @@ ball.addEventListener("pointermove", event => {
     const who = countryAt(event.clientX, event.clientY, 9), tag = $("tag");
     globe.hover = who;
     tag.hidden = !(who && who <= COUNTRIES.length);
-    if (!tag.hidden) { tag.textContent = COUNTRIES[who - 1].name; tag.style.transform = `translate(${Math.min(event.clientX + 16, innerWidth - tag.offsetWidth - 8)}px, ${event.clientY + 18}px)`; }
+    if (!tag.hidden) { tag.textContent = [COUNTRIES[who - 1].name, friendOf(COUNTRIES[who - 1])].filter(Boolean).join(" · "); tag.style.transform = `translate(${Math.min(event.clientX + 16, innerWidth - tag.offsetWidth - 8)}px, ${event.clientY + 18}px)`; }
     ball.classList.toggle("over", !tag.hidden);
     globe.quiet = now;
     return;
@@ -4030,7 +4073,17 @@ function listCountries(words = []) {
   $("back").hidden = true;
   options.replaceChildren();
   const found = COUNTRIES.filter(country => words.every(word => (country.name + " " + country.city).includes(word))).sort((a, b) => a.name.localeCompare(b.name, "ko"));
-  for (const country of found) addOption(country.name, COUNTRIES[globe.chosen - 1] === country, () => { picker.close(); chooseCountry(COUNTRIES.indexOf(country) + 1); });
+  const title = text => { const head = document.createElement("h3"); head.textContent = text; options.append(head); };
+  const add = country => {
+    addOption(country.name, COUNTRIES[globe.chosen - 1] === country, () => { picker.close(); chooseCountry(COUNTRIES.indexOf(country) + 1); });
+    if (!hasFriend(country)) return;
+    const friend = document.createElement("small");
+    friend.textContent = friendOf(country);
+    options.lastChild.append(friend);
+  };
+  const friends = found.filter(hasFriend).sort((a, b) => (b.code === "410") - (a.code === "410")), others = found.filter(country => !hasFriend(country)); // 동물 친구가 있는 나라를 맨 위에, 그중 한국을 가장 먼저
+  if (friends.length) { title("동물 친구가 사는 나라"); friends.forEach(add); }
+  if (others.length) { title("친구가 이사 준비 중인 나라"); others.forEach(add); }
   if (!found.length) {
     const message = document.createElement("p");
     message.textContent = "찾는 나라가 없어요. 나라나 수도 이름으로 찾아 주세요.";
